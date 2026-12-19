@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="description" content="Archipelago 16-Bit Visual Framework — Interactive 2D pixel-art world with a real-time analog clock and three island mini-games." />
+  <title>ARCHIPELAGO // 16-BIT VISUAL FRAMEWORK</title>
+  <!-- ... existing code ... -->
+    #worldCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      cursor: default;
+      touch-action: none;
+    }
+    /* ... existing code ... */
+      <!-- Bottom Navigation Dock -->
+      <nav class="pointer-events-auto pixel-panel rounded-xl p-1.5 flex items-center gap-1.5 sm:gap-2 flex-wrap justify-center" aria-label="Environment Navigation">
+        <button data-nav="world" class="nav-btn pixel-btn active rounded-lg px-2.5 sm:px-3.5 py-2 text-[9px] sm:text-[10px] font-pixel-title cursor-pointer flex items-center gap-1.5">
+          <span class="w-2 h-2 rounded-sm bg-sky-400"></span>
+          <span>WORLD</span>
+        </button>
+        <button data-nav="emerald" class="nav-btn pixel-btn rounded-lg px-2.5 sm:px-3.5 py-2 text-[9px] sm:text-[10px] font-pixel-title cursor-pointer flex items-center gap-1.5">
+          <span class="w-2 h-2 rounded-sm bg-emerald-400"></span>
+          <span>EMERALD</span>
+        </button>
+        <button data-nav="neon" class="nav-btn pixel-btn rounded-lg px-2.5 sm:px-3.5 py-2 text-[9px] sm:text-[10px] font-pixel-title cursor-pointer flex items-center gap-1.5">
+          <span class="w-2 h-2 rounded-sm bg-fuchsia-400"></span>
+          <span>NEON</span>
+        </button>
+        <button data-nav="frost" class="nav-btn pixel-btn rounded-lg px-2.5 sm:px-3.5 py-2 text-[9px] sm:text-[10px] font-pixel-title cursor-pointer flex items-center gap-1.5">
+          <span class="w-2 h-2 rounded-sm bg-cyan-300"></span>
+          <span>FROST</span>
+        </button>
+      </nav>
+    <!-- ... existing code ... -->
+    let appInitialized = false;
+    function startArchipelago() {
+      if (appInitialized) return;
+      appInitialized = true;
+      updateViewportMetrics();
+      applyViewUI('world');
+      requestAnimationFrame(mainLoop);
+    }
+
+    window.addEventListener('resize', updateViewportMetrics);
+    window.onload = startArchipelago;
+    if (document.readyState === 'complete') {
+      startArchipelago();
+    }
+  </script>
+</body>
+</html>
