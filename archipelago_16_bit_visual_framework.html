@@ -1,0 +1,4140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>ARCHIPELAGO // 16-BIT VISUAL FRAMEWORK</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Silkscreen:wght@400;700&family=VT323&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --px-border: #1b2438;
+      --px-highlight: rgba(255, 255, 255, 0.22);
+      --px-shadow: rgba(6, 10, 22, 0.65);
+      --accent: #38bdf8;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #0b1324;
+      font-family: 'Silkscreen', monospace;
+      color: #f1f5f9;
+    }
+
+    /* Crisp nearest-neighbor scaling for 64-bit pixel art */
+    canvas.pixel-canvas {
+      image-rendering: -moz-crisp-edges;
+      image-rendering: -webkit-crisp-edges;
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+      display: block;
+    }
+
+    #worldCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      cursor: default;
+    }
+
+    .font-pixel-title {
+      font-family: 'Silkscreen', monospace;
+      letter-spacing: 0.04em;
+    }
+
+    .font-pixel-body {
+      font-family: 'VT323', monospace;
+      letter-spacing: 0.03em;
+    }
+
+    /* 64-bit beveled pixel-glass UI panels */
+    .pixel-panel {
+      background: rgba(13, 21, 38, 0.78);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      border: 2px solid rgba(255, 255, 255, 0.18);
+      box-shadow:
+        0 0 0 2px #090e1a,
+        inset 0 2px 0 rgba(255, 255, 255, 0.14),
+        0 10px 28px rgba(0, 0, 0, 0.48);
+    }
+
+    .pixel-btn {
+      background: rgba(20, 32, 56, 0.85);
+      border: 2px solid rgba(255, 255, 255, 0.16);
+      box-shadow:
+        0 0 0 2px #090e1a,
+        inset 0 2px 0 rgba(255, 255, 255, 0.12),
+        0 4px 0 #090e1a;
+      transition: transform 0.12s ease, background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.12s ease;
+    }
+
+    .pixel-btn:hover {
+      background: rgba(34, 54, 92, 0.95);
+      border-color: var(--accent);
+      transform: translateY(-1px);
+    }
+
+    .pixel-btn:active {
+      transform: translateY(2px);
+      box-shadow:
+        0 0 0 2px #090e1a,
+        inset 0 2px 0 rgba(255, 255, 255, 0.08),
+        0 1px 0 #090e1a;
+    }
+
+    .pixel-btn.active {
+      background: rgba(30, 64, 110, 0.95);
+      border-color: var(--accent);
+      color: #ffffff;
+      box-shadow:
+        0 0 0 2px #090e1a,
+        0 0 14px color-mix(in srgb, var(--accent) 45%, transparent),
+        inset 0 2px 0 rgba(255, 255, 255, 0.22),
+        0 3px 0 #090e1a;
+    }
+
+    /* Subtle CRT/64-bit vignette overlay */
+    .vignette-overlay {
+      pointer-events: none;
+      position: fixed;
+      inset: 0;
+      background: radial-gradient(circle at center, transparent 58%, rgba(5, 10, 22, 0.36) 100%);
+      z-index: 5;
+    }
+
+    /* Subtle 16-bit CRT scanline texture */
+    .scanlines-overlay {
+      pointer-events: none;
+      position: fixed;
+      inset: 0;
+      background: repeating-linear-gradient(
+        to bottom,
+        rgba(0, 0, 0, 0) 0px,
+        rgba(0, 0, 0, 0) 2px,
+        rgba(4, 8, 20, 0.14) 3px,
+        rgba(4, 8, 20, 0.14) 4px
+      );
+      z-index: 6;
+    }
+
+    /* Gentle 16-bit beacon pulse for discoverable mini-game buttons */
+    @keyframes ctaPulse {
+      0%, 100% {
+        box-shadow:
+          0 0 0 2px #090e1a,
+          0 0 8px color-mix(in srgb, var(--accent) 35%, transparent),
+          inset 0 2px 0 rgba(255, 255, 255, 0.16),
+          0 4px 0 #090e1a;
+      }
+      50% {
+        box-shadow:
+          0 0 0 2px #090e1a,
+          0 0 18px color-mix(in srgb, var(--accent) 75%, transparent),
+          inset 0 2px 0 rgba(255, 255, 255, 0.28),
+          0 4px 0 #090e1a;
+      }
+    }
+    .cta-pulse {
+      border-color: color-mix(in srgb, var(--accent) 75%, white) !important;
+      animation: ctaPulse 2s ease-in-out infinite;
+    }
+
+    /* Clock hover digital readout */
+    .clock-wrapper:hover .clock-digital-tooltip,
+    .clock-wrapper:focus-within .clock-digital-tooltip {
+      opacity: 1;
+      transform: translateY(0);
+      pointer-events: auto;
+    }
+
+    .clock-digital-tooltip {
+      opacity: 0;
+      transform: translateY(-4px);
+      pointer-events: none;
+      transition: opacity 0.18s ease, transform 0.18s ease;
+    }
+
+    /* Collapsible module card transition */
+    .module-drawer {
+      transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.22s ease;
+    }
+    .module-drawer.collapsed {
+      transform: translateX(115%);
+      opacity: 0;
+      pointer-events: none;
+    }
+  </style>
+</head>
+<body>
+  <!-- Main 16-bit Pixel Art Viewport Canvas -->
+  <canvas id="worldCanvas" class="pixel-canvas" aria-label="Interactive 16-bit Pixel Art Archipelago"></canvas>
+
+  <!-- Subtle atmospheric vignette & 16-bit scanlines -->
+  <div class="vignette-overlay"></div>
+  <div class="scanlines-overlay"></div>
+
+  <!-- HUD Layer -->
+  <div class="fixed inset-0 pointer-events-none z-10 flex flex-col justify-between p-3 sm:p-5">
+
+    <!-- Top Bar: Brand Header (Left) & Real-Time Pixel Analog Clock (Right) -->
+    <div class="flex items-start justify-between gap-3">
+      <!-- Top-Left Brand & Back Button -->
+      <div class="pointer-events-auto flex flex-col items-start gap-2.5">
+        <div class="pixel-panel rounded-lg px-3.5 py-2 flex items-center gap-2.5">
+          <span id="statusDot" class="w-2.5 h-2.5 rounded-sm bg-sky-400 shadow-[0_0_8px_#38bdf8]"></span>
+          <div>
+            <div class="font-pixel-title text-[11px] sm:text-xs text-white leading-tight">
+              ARCHIPELAGO <span class="text-sky-300/80">// 16-BIT</span>
+            </div>
+            <div id="sceneSubtitle" class="font-pixel-body text-sm sm:text-base text-slate-300 leading-none mt-0.5">
+              WORLD MAP OVERVIEW
+            </div>
+          </div>
+        </div>
+
+        <!-- Back to World Map button (visible inside islands) -->
+        <button id="backToMapBtn"
+          class="hidden pixel-btn rounded-lg px-3 py-2 text-[11px] font-pixel-title text-sky-200 flex items-center gap-2 cursor-pointer">
+          <span>&larr;</span>
+          <span>WORLD MAP</span>
+        </button>
+
+        <!-- Emerald Canopy Fishing Controls (visible only on Emerald Canopy) -->
+        <div id="emeraldFishHud" class="hidden flex items-center gap-2 flex-wrap">
+          <button id="fishToggleBtn"
+            class="pixel-btn cta-pulse rounded-lg px-3 py-2 text-[10px] sm:text-[11px] font-pixel-title text-emerald-300 flex items-center gap-1.5 cursor-pointer">
+            <span>&#127907;</span>
+            <span id="fishToggleLabel">START FISHING</span>
+          </button>
+          <div id="fishStatsBadge" class="pixel-panel rounded-lg px-2.5 py-1.5 font-pixel-body text-sm sm:text-base text-emerald-200 leading-none">
+            CAUGHT: 0 &bull; 0/7
+          </div>
+        </div>
+
+        <!-- Neon Citadel Parkour Controls (visible only on Neon Citadel) -->
+        <div id="neonParkourHud" class="hidden flex items-center gap-2 flex-wrap">
+          <button id="parkourToggleBtn"
+            class="pixel-btn cta-pulse rounded-lg px-3 py-2 text-[10px] sm:text-[11px] font-pixel-title text-fuchsia-300 flex items-center gap-1.5 cursor-pointer">
+            <span>&#9889;</span>
+            <span id="parkourToggleLabel">START PARKOUR</span>
+          </button>
+          <div id="parkourStatsBadge" class="pixel-panel rounded-lg px-2.5 py-1.5 font-pixel-body text-sm sm:text-base text-fuchsia-200 leading-none">
+            HEIGHT: 0% &bull; 0.0S
+          </div>
+        </div>
+
+        <!-- Frostspire Peak Snowball FPS Controls (visible only on Frostspire Peak) -->
+        <div id="frostSnowHud" class="hidden flex items-center gap-2 flex-wrap">
+          <button id="snowToggleBtn"
+            class="pixel-btn cta-pulse rounded-lg px-3 py-2 text-[10px] sm:text-[11px] font-pixel-title text-cyan-300 flex items-center gap-1.5 cursor-pointer">
+            <span>&#10052;</span>
+            <span id="snowToggleLabel">PLAY SNOWBALLS</span>
+          </button>
+          <div id="snowStatsBadge" class="pixel-panel rounded-lg px-2.5 py-1.5 font-pixel-body text-sm sm:text-base text-cyan-200 leading-none">
+            SCORE: 0 &bull; 45S
+          </div>
+        </div>
+      </div>
+
+      <!-- Top-Right Real-Time Pixel Analog Clock + Module Toggle -->
+      <div class="pointer-events-auto flex flex-col items-end gap-2.5">
+        <div class="clock-wrapper relative flex flex-col items-end" tabindex="0" aria-label="Real-time Analog Clock">
+          <div class="pixel-panel rounded-xl p-1.5 flex items-center justify-center cursor-pointer" title="Hover for digital time">
+            <canvas id="clockCanvas" width="64" height="64" class="pixel-canvas w-20 h-20 sm:w-24 sm:h-24"></canvas>
+          </div>
+          <!-- Hover Digital Readout -->
+          <div class="clock-digital-tooltip absolute top-full right-0 mt-2 pixel-panel rounded-lg px-3 py-1.5 text-right whitespace-nowrap z-30">
+            <div id="digitalTime" class="font-pixel-title text-xs text-white">00:00:00</div>
+            <div id="digitalDate" class="font-pixel-body text-sm text-slate-300 leading-none mt-0.5">SAT DEC 19</div>
+          </div>
+        </div>
+
+        <!-- Module Drawer Toggle Button -->
+        <button id="toggleModuleBtn"
+          class="pixel-btn rounded-lg px-3 py-1.5 text-[10px] sm:text-[11px] font-pixel-title text-slate-200 flex items-center gap-1.5 cursor-pointer">
+          <span class="text-sky-300">&#9881;</span>
+          <span>MODULE</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Right-Side Collapsible Environment Module Card -->
+    <aside id="moduleDrawer"
+      class="module-drawer collapsed pointer-events-auto fixed right-3 sm:right-5 top-40 sm:top-44 w-64 sm:w-72 pixel-panel rounded-xl p-3.5 z-20 flex flex-col gap-3">
+      <div class="flex items-center justify-between border-b border-white/10 pb-2">
+        <div>
+          <div class="font-pixel-title text-[10px] text-sky-300">ENV MODULE</div>
+          <div id="moduleEnvName" class="font-pixel-title text-xs text-white mt-0.5">WORLD MAP</div>
+        </div>
+        <button id="closeModuleBtn" class="text-slate-400 hover:text-white text-sm px-1.5 py-0.5 cursor-pointer">&times;</button>
+      </div>
+
+      <p id="moduleEnvHint" class="font-pixel-body text-base text-slate-300 leading-snug">
+        Hover an island to preview, or click to zoom into its interactive 2D environment.
+      </p>
+
+      <!-- Time of Day Selector -->
+      <div>
+        <div class="font-pixel-title text-[9px] text-slate-400 mb-1.5">LIGHTING / TIME OF DAY</div>
+        <div class="grid grid-cols-3 gap-1.5">
+          <button data-tod="day" class="tod-btn pixel-btn active rounded-md py-1.5 text-[9px] font-pixel-title cursor-pointer">DAY</button>
+          <button data-tod="sunset" class="tod-btn pixel-btn rounded-md py-1.5 text-[9px] font-pixel-title cursor-pointer">SUNSET</button>
+          <button data-tod="night" class="tod-btn pixel-btn rounded-md py-1.5 text-[9px] font-pixel-title cursor-pointer">NIGHT</button>
+        </div>
+      </div>
+
+      <!-- Particle Intensity Selector -->
+      <div>
+        <div class="font-pixel-title text-[9px] text-slate-400 mb-1.5">PARTICLE DENSITY</div>
+        <div class="grid grid-cols-3 gap-1.5">
+          <button data-particles="low" class="part-btn pixel-btn rounded-md py-1.5 text-[9px] font-pixel-title cursor-pointer">LOW</button>
+          <button data-particles="normal" class="part-btn pixel-btn active rounded-md py-1.5 text-[9px] font-pixel-title cursor-pointer">MED</button>
+          <button data-particles="high" class="part-btn pixel-btn rounded-md py-1.5 text-[9px] font-pixel-title cursor-pointer">HIGH</button>
+        </div>
+      </div>
+
+      <!-- Retro SFX Audio Toggle -->
+      <div class="flex items-center justify-between">
+        <span class="font-pixel-title text-[9px] text-slate-400">RETRO SFX AUDIO</span>
+        <button id="audioToggleBtn" class="pixel-btn active rounded-md px-2.5 py-1 text-[9px] font-pixel-title text-emerald-300 cursor-pointer">
+          SFX: ON
+        </button>
+      </div>
+
+      <!-- Extensible Framework Content Slot (Shows Fishing Log on Emerald Canopy) -->
+      <div class="rounded-lg border border-dashed border-sky-400/35 bg-slate-950/50 p-2.5">
+        <div class="flex items-center justify-between mb-1.5">
+          <span id="contentSlotTitle" class="font-pixel-title text-[9px] text-sky-300">CONTENT SLOT</span>
+          <span id="contentSlotBadge" class="font-pixel-body text-xs text-emerald-400">READY</span>
+        </div>
+        <div id="contentSlotBody" class="font-pixel-body text-sm text-slate-400 leading-tight">
+          Mount custom widgets, audio controls, or scene tools here.
+        </div>
+      </div>
+    </aside>
+
+    <!-- Fishing Catch Reveal Card (Emerald Canopy) -->
+    <div id="catchCard"
+      class="hidden pointer-events-auto fixed left-1/2 -translate-x-1/2 top-[18%] pixel-panel rounded-xl p-3.5 w-64 sm:w-72 z-40 cursor-pointer text-center">
+      <div class="flex items-center justify-between mb-1.5">
+        <span id="catchRarityBadge" class="font-pixel-title text-[9px] px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-400/40">COMMON</span>
+        <span id="catchSizeLabel" class="font-pixel-title text-[10px] text-sky-200">14 CM</span>
+      </div>
+      <div class="flex justify-center my-2 bg-slate-950/60 rounded-lg py-2 border border-white/10">
+        <canvas id="catchSpriteCanvas" width="64" height="40" class="pixel-canvas w-32 h-20"></canvas>
+      </div>
+      <div id="catchNameLabel" class="font-pixel-title text-xs text-white mt-1">EMERALD MINNOW</div>
+      <p id="catchNoteLabel" class="font-pixel-body text-base text-slate-300 leading-snug mt-1">A shimmering dart of green.</p>
+      <div class="font-pixel-body text-xs text-slate-400 mt-2">CLICK OR PRESS SPACE TO CONTINUE</div>
+    </div>
+
+    <!-- Shared Result / Victory Card (Neon Parkour & Frost Snowball) -->
+    <div id="minigameResultCard"
+      class="hidden pointer-events-auto fixed left-1/2 -translate-x-1/2 top-[19%] pixel-panel rounded-xl p-4 w-72 sm:w-80 z-40 text-center">
+      <div id="resultBadge" class="inline-block font-pixel-title text-[9px] px-2.5 py-0.5 rounded bg-cyan-500/20 text-cyan-300 border border-cyan-400/40 mb-2">
+        ROUND COMPLETE
+      </div>
+      <div id="resultTitle" class="font-pixel-title text-sm text-white">FROST SHARPSHOOTER</div>
+      <div id="resultMainStat" class="font-pixel-title text-lg text-yellow-300 my-2">1,250 PTS</div>
+      <p id="resultSubStat" class="font-pixel-body text-base text-slate-300 leading-snug mb-3">
+        HITS: 10 &bull; BEST: 1,250 PTS
+      </p>
+      <div class="flex items-center justify-center gap-2">
+        <button id="resultReplayBtn" class="pixel-btn active rounded-lg px-3.5 py-1.5 text-[10px] font-pixel-title text-white cursor-pointer">
+          PLAY AGAIN
+        </button>
+        <button id="resultCloseBtn" class="pixel-btn rounded-lg px-3 py-1.5 text-[10px] font-pixel-title text-slate-300 cursor-pointer">
+          CLOSE
+        </button>
+      </div>
+    </div>
+
+    <!-- Floating Toast Notification (Non-blocking interaction feedback) -->
+    <div id="toastBox"
+      class="pointer-events-none fixed left-1/2 -translate-x-1/2 bottom-36 sm:bottom-40 pixel-panel rounded-lg px-3.5 py-1.5 font-pixel-body text-base sm:text-lg text-sky-200 opacity-0 transition-opacity duration-200 z-30">
+    </div>
+
+    <!-- Unified Bottom-Center Flex Column: Mini-Game Action HUD (Top) + Navigation Dock (Bottom) -->
+    <div id="bottomHudStack"
+      class="fixed bottom-4 left-1/2 -translate-x-1/2 flex flex-col items-center gap-3 z-30 pointer-events-none w-max max-w-[94vw]">
+
+      <!-- Fishing Action HUD (Shown only during Emerald Canopy Fishing Mode) -->
+      <div id="fishingActionHud"
+        class="hidden pointer-events-auto pixel-panel rounded-xl px-4 py-2.5 flex flex-col items-center gap-2 border-emerald-400/40 min-w-[260px] sm:min-w-[300px]">
+        <div class="flex items-center justify-between w-full gap-3">
+          <span id="fishingPromptText" class="font-pixel-title text-[10px] sm:text-[11px] text-emerald-300 tracking-wide text-center flex-1">
+            CLICK WATER OR SPACE TO CAST
+          </span>
+          <!-- Hit Pips (visible during reeling) -->
+          <div id="fishingHitPips" class="hidden flex items-center gap-1.5"></div>
+        </div>
+
+        <!-- Interactive Pixel Reel-In Timing Bar (visible only during reeling phase) -->
+        <div id="fishingReelBarWrap"
+          class="hidden relative w-full h-5 bg-slate-900 border-2 border-[#090e1a] rounded-sm overflow-visible shadow-inner cursor-pointer">
+          <div id="fishingReelZone"
+            class="absolute top-0 bottom-0 bg-emerald-500 border-x border-emerald-200/70"
+            style="left: 35%; width: 28%;">
+            <div class="w-full h-1 bg-emerald-200/70"></div>
+          </div>
+          <div id="fishingReelCursor"
+            class="absolute -top-1 -bottom-1 w-2.5 bg-yellow-400 border-2 border-[#090e1a] shadow-[0_0_8px_#facc15]"
+            style="left: 50%; transform: translateX(-50%);">
+          </div>
+        </div>
+      </div>
+
+      <!-- Neon Parkour Action HUD (Shown only during Neon Citadel Parkour Mode) -->
+      <div id="parkourActionHud"
+        class="hidden pointer-events-auto pixel-panel rounded-xl px-3.5 py-2 flex items-center gap-3 border-fuchsia-400/40">
+        <div class="flex items-center gap-1.5">
+          <button data-touch-key="KeyA" class="touch-key pixel-btn rounded px-2.5 py-1.5 text-[10px] font-pixel-title text-fuchsia-200 cursor-pointer">&larr;</button>
+          <button data-touch-key="KeyD" class="touch-key pixel-btn rounded px-2.5 py-1.5 text-[10px] font-pixel-title text-fuchsia-200 cursor-pointer">&rarr;</button>
+          <button data-touch-key="Space" class="touch-key pixel-btn rounded px-2.5 py-1.5 text-[10px] font-pixel-title text-cyan-200 cursor-pointer">JUMP</button>
+        </div>
+        <div class="hidden sm:block font-pixel-title text-[9px] text-slate-300 leading-tight">
+          <span class="text-fuchsia-300">WASD</span> MOVE &bull; <span class="text-cyan-300">SPACE</span> JUMP &bull; HIT ANGLED WALL SPRINGS!
+        </div>
+        <button id="parkourResetBtn" class="pixel-btn rounded px-2.5 py-1.5 text-[9px] font-pixel-title text-yellow-300 cursor-pointer">
+          RESET (R)
+        </button>
+      </div>
+
+      <!-- Frost Snowball Dart Power Gauge HUD (Shown only during Frostspire FPS Snowball Mode) -->
+      <div id="snowballActionHud"
+        class="hidden pointer-events-auto pixel-panel rounded-xl px-4 py-2 flex flex-col items-center gap-1.5 border-cyan-400/40 min-w-[270px] sm:min-w-[330px]">
+        <div class="flex items-center justify-between w-full gap-3">
+          <span id="snowPromptText" class="font-pixel-title text-[9px] sm:text-[10px] text-cyan-300">
+            AIM &amp; HOLD CLICK / SPACE TO THROW
+          </span>
+          <span id="snowStreakText" class="font-pixel-title text-[9px] text-yellow-300">STREAK x1</span>
+        </div>
+        <!-- Distance / Power Dart Gauge -->
+        <div class="relative w-full h-5 bg-slate-950 border-2 border-[#090e1a] rounded-sm overflow-hidden">
+          <!-- Depth Reference Zones -->
+          <div class="absolute inset-0 flex text-[8px] font-pixel-title pointer-events-none z-10">
+            <div class="w-[36%] h-full border-r border-white/25 flex items-center justify-center text-emerald-200/80">NEAR</div>
+            <div class="w-[34%] h-full border-r border-white/25 flex items-center justify-center text-cyan-200/80">MID</div>
+            <div class="w-[30%] h-full flex items-center justify-center text-fuchsia-200/80">FAR</div>
+          </div>
+          <!-- Dynamic Power Fill -->
+          <div id="snowGaugeFill"
+            class="absolute top-0 bottom-0 left-0 bg-gradient-to-r from-emerald-400 via-cyan-400 to-fuchsia-400 transition-none"
+            style="width: 0%;">
+          </div>
+          <!-- Sharp Pixel Power Needle -->
+          <div id="snowGaugeNeedle"
+            class="absolute top-0 bottom-0 w-1.5 bg-yellow-300 shadow-[0_0_8px_#fde047] z-20"
+            style="left: 0%;">
+          </div>
+        </div>
+      </div>
+
+      <!-- Bottom Navigation Dock -->
+      <nav class="pointer-events-auto pixel-panel rounded-xl p-1.5 flex items-center gap-1.5 sm:gap-2 flex-wrap justify-center" aria-label="Environment Navigation">
+        <button data-nav="world" class="nav-btn pixel-btn active rounded-lg px-2.5 sm:px-3.5 py-2 text-[9px] sm:text-[10px] font-pixel-title cursor-pointer flex items-center gap-1.5">
+          <span class="w-2 h-2 rounded-xs bg-sky-400"></span>
+          <span>WORLD</span>
+        </button>
+        <button data-nav="emerald" class="nav-btn pixel-btn rounded-lg px-2.5 sm:px-3.5 py-2 text-[9px] sm:text-[10px] font-pixel-title cursor-pointer flex items-center gap-1.5">
+          <span class="w-2 h-2 rounded-xs bg-emerald-400"></span>
+          <span>EMERALD</span>
+        </button>
+        <button data-nav="neon" class="nav-btn pixel-btn rounded-lg px-2.5 sm:px-3.5 py-2 text-[9px] sm:text-[10px] font-pixel-title cursor-pointer flex items-center gap-1.5">
+          <span class="w-2 h-2 rounded-xs bg-fuchsia-400"></span>
+          <span>NEON</span>
+        </button>
+        <button data-nav="frost" class="nav-btn pixel-btn rounded-lg px-2.5 sm:px-3.5 py-2 text-[9px] sm:text-[10px] font-pixel-title cursor-pointer flex items-center gap-1.5">
+          <span class="w-2 h-2 rounded-xs bg-cyan-300"></span>
+          <span>FROST</span>
+        </button>
+      </nav>
+    </div>
+
+  </div>
+
+  <script>
+    /**
+     * =========================================================================
+     * ARCHIPELAGO // 64-BIT PIXEL ART INTERACTIVE 2D VISUAL FRAMEWORK
+     * =========================================================================
+     * Modular single-file architecture:
+     * 1. Config & Environment Metadata
+     * 2. Application State & Input/Parallax Controller
+     * 3. 64-Bit Pixel Art Drawing Primitives & Dithering Helpers
+     * 4. Scene Renderers (World Map, Emerald Canopy, Neon Citadel, Frostspire Peak)
+     * 5. Real-Time 64-Bit Pixel Analog Clock Renderer
+     * 6. Main Loop & HUD Bindings
+     */
+
+    // -------------------------------------------------------------------------
+    // 1. CONFIG & ENVIRONMENT METADATA
+    // -------------------------------------------------------------------------
+    const LOGICAL_W = 640;
+    const LOGICAL_H = 360;
+    // True 16-bit internal framebuffer (320x180 crisp chunky texels)
+    const PIXEL_W = 320;
+    const PIXEL_H = 180;
+
+    const ENVIRONMENTS = {
+      world: {
+        id: 'world',
+        name: 'WORLD MAP OVERVIEW',
+        shortName: 'WORLD MAP',
+        accent: '#38bdf8',
+        clockRim: '#eab308',
+        clockRimDark: '#854d0e',
+        hint: 'Hover an island to inspect, or click to dive into its 16-bit interactive world.'
+      },
+      emerald: {
+        id: 'emerald',
+        name: 'EMERALD CANOPY',
+        shortName: 'EMERALD CANOPY',
+        accent: '#34d399',
+        clockRim: '#34d399',
+        clockRimDark: '#065f46',
+        hint: 'Click the Wooden Fishing Pier (or Start Fishing) to cast a line, or click cabins for lights!'
+      },
+      neon: {
+        id: 'neon',
+        name: 'NEON CITADEL',
+        shortName: 'NEON CITADEL',
+        accent: '#e879f9',
+        clockRim: '#e879f9',
+        clockRimDark: '#701a75',
+        hint: 'Click the glowing Parkour Launchpad in the plaza to climb the towers with WASD & 45° wall springs!'
+      },
+      frost: {
+        id: 'frost',
+        name: 'FROSTSPIRE PEAK',
+        shortName: 'FROSTSPIRE PEAK',
+        accent: '#67e8f9',
+        clockRim: '#67e8f9',
+        clockRimDark: '#155e75',
+        hint: 'Click the Wooden Snowball Bar & Snowball Pile in the snow to play the FPS dart snowball game!'
+      }
+    };
+
+    // World Map Island definitions (logical 640x360 coordinates)
+    const WORLD_ISLANDS = [
+      {
+        id: 'emerald',
+        label: 'EMERALD CANOPY',
+        sub: 'FOREST VILLAGE',
+        x: 158,
+        y: 220,
+        rx: 74,
+        ry: 48,
+        bobPhase: 0.0,
+        accent: '#34d399'
+      },
+      {
+        id: 'neon',
+        label: 'NEON CITADEL',
+        sub: 'CYBER CASTLE',
+        x: 324,
+        y: 174,
+        rx: 84,
+        ry: 62,
+        bobPhase: 2.1,
+        accent: '#e879f9'
+      },
+      {
+        id: 'frost',
+        label: 'FROSTSPIRE PEAK',
+        sub: 'ICE FORTRESS',
+        x: 492,
+        y: 214,
+        rx: 72,
+        ry: 52,
+        bobPhase: 4.2,
+        accent: '#67e8f9'
+      }
+    ];
+
+    // -------------------------------------------------------------------------
+    // 2. APPLICATION STATE
+    // -------------------------------------------------------------------------
+    const FISH_ROSTER = [
+      { id: 'minnow', name: 'Emerald Minnow', rarity: 'Common', minCm: 8, maxCm: 18, hits: 1, weight: 32, note: 'A lively dart of sunlit green.' },
+      { id: 'carp', name: 'Mossback Carp', rarity: 'Common', minCm: 22, maxCm: 48, hits: 1, weight: 28, note: 'Plump, mossy, and surprisingly chill.' },
+      { id: 'boot', name: 'Sunken Relic Boot', rarity: 'Common', minCm: 24, maxCm: 32, hits: 1, weight: 12, note: 'Lost by a pixel traveler long ago.' },
+      { id: 'trout', name: 'Sunbeam Trout', rarity: 'Uncommon', minCm: 25, maxCm: 52, hits: 1, weight: 18, todBoost: 'day', note: 'Its scales shimmer like noon rays.' },
+      { id: 'catfish', name: 'Jade Catfish', rarity: 'Uncommon', minCm: 35, maxCm: 68, hits: 1, weight: 16, note: 'Long whiskers sense every ripple.' },
+      { id: 'koi', name: 'Lantern Koi', rarity: 'Rare', minCm: 30, maxCm: 58, hits: 2, weight: 9, todBoost: 'sunset', note: 'Glowing fins light up twilight ponds.' },
+      { id: 'eel', name: 'Starlight Eel', rarity: 'Legendary', minCm: 60, maxCm: 115, hits: 2, weight: 4, todBoost: 'night', note: 'A mythic ribbon of cosmic stardust.' }
+    ];
+
+    const RARITY_STYLES = {
+      Common: { color: '#cbd5e1', bg: 'rgba(148,163,184,0.18)', border: 'rgba(148,163,184,0.45)' },
+      Uncommon: { color: '#34d399', bg: 'rgba(52,211,153,0.18)', border: 'rgba(52,211,153,0.45)' },
+      Rare: { color: '#fbbf24', bg: 'rgba(251,191,36,0.2)', border: 'rgba(251,191,36,0.5)' },
+      Legendary: { color: '#e879f9', bg: 'rgba(232,121,249,0.22)', border: 'rgba(232,121,249,0.55)' }
+    };
+
+    const STORAGE_KEY = 'archipelago_emerald_fishing_v1';
+    function loadFishingProgress() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          return { totalCaught: parsed.totalCaught || 0, bestSizes: parsed.bestSizes || {} };
+        }
+      } catch (e) {}
+      return { totalCaught: 0, bestSizes: {} };
+    }
+    function saveFishingProgress(prog) {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(prog));
+      } catch (e) {}
+    }
+
+    const PARKOUR_STORAGE_KEY = 'archipelago_neon_parkour_v1';
+    function loadParkourProgress() {
+      try {
+        const raw = localStorage.getItem(PARKOUR_STORAGE_KEY);
+        if (raw) return JSON.parse(raw);
+      } catch (e) {}
+      return { bestTime: null, completions: 0, bestOrbs: 0 };
+    }
+    function saveParkourProgress(prog) {
+      try { localStorage.setItem(PARKOUR_STORAGE_KEY, JSON.stringify(prog)); } catch (e) {}
+    }
+
+    const SNOW_STORAGE_KEY = 'archipelago_frost_snowball_v1';
+    function loadSnowProgress() {
+      try {
+        const raw = localStorage.getItem(SNOW_STORAGE_KEY);
+        if (raw) return JSON.parse(raw);
+      } catch (e) {}
+      return { highScore: 0, totalHits: 0 };
+    }
+    function saveSnowProgress(prog) {
+      try { localStorage.setItem(SNOW_STORAGE_KEY, JSON.stringify(prog)); } catch (e) {}
+    }
+
+    // Subtle Retro Web Audio Synthesizer (Zero external assets)
+    const SFX = {
+      ctx: null,
+      init() {
+        if (!this.ctx && (window.AudioContext || window.webkitAudioContext)) {
+          this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+        }
+        if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume();
+      },
+      tone(freq, dur, type = 'square', vol = 0.06, slideTo = null) {
+        if (!state.audioEnabled) return;
+        this.init();
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+        if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, now + dur);
+        gain.gain.setValueAtTime(vol, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + dur);
+      },
+      cast() { this.tone(360, 0.14, 'triangle', 0.07, 190); },
+      splash() { this.tone(220, 0.12, 'sine', 0.06, 95); },
+      nibble() { this.tone(520, 0.06, 'sine', 0.04, 620); },
+      bite() {
+        this.tone(660, 0.09, 'square', 0.055);
+        setTimeout(() => this.tone(880, 0.14, 'square', 0.06), 75);
+      },
+      hit() { this.tone(740, 0.1, 'triangle', 0.07, 980); },
+      escape() { this.tone(310, 0.22, 'sawtooth', 0.045, 130); },
+      catchFanfare(isRare) {
+        const notes = isRare ? [523, 659, 784, 1046] : [523, 659, 784];
+        notes.forEach((n, i) => setTimeout(() => this.tone(n, 0.14, 'triangle', 0.07), i * 85));
+      },
+      jump() { this.tone(240, 0.11, 'square', 0.045, 480); },
+      spring() {
+        this.tone(260, 0.16, 'triangle', 0.08, 720);
+        setTimeout(() => this.tone(540, 0.12, 'sine', 0.06, 920), 50);
+      },
+      wallSpring() {
+        this.tone(320, 0.14, 'sawtooth', 0.055, 860);
+        setTimeout(() => this.tone(680, 0.12, 'triangle', 0.065, 1080), 45);
+      },
+      orb() { this.tone(780, 0.09, 'sine', 0.06, 1180); },
+      win() {
+        [523, 659, 784, 1046, 1318].forEach((n, i) => setTimeout(() => this.tone(n, 0.16, 'triangle', 0.075), i * 80));
+      },
+      throwSnow() { this.tone(420, 0.12, 'triangle', 0.06, 180); },
+      snowHit(headshot = false) {
+        this.tone(headshot ? 660 : 420, 0.09, 'square', 0.06, headshot ? 990 : 280);
+        if (headshot) setTimeout(() => this.tone(1040, 0.13, 'triangle', 0.07), 65);
+      },
+      snowMiss() { this.tone(170, 0.11, 'sine', 0.05, 90); }
+    };
+
+    const state = {
+      currentView: 'world',
+      timeOfDay: 'day', // 'day' | 'sunset' | 'night'
+      particleDensity: 'normal', // 'low' | 'normal' | 'high'
+      audioEnabled: true,
+      time: 0,
+      keys: {},
+      mouse: { x: LOGICAL_W / 2, y: LOGICAL_H / 2, normX: 0, normY: 0, smoothX: 0, smoothY: 0 },
+      hoveredIsland: null,
+      islandElev: { emerald: 0, neon: 0, frost: 0 },
+      transition: {
+        active: false,
+        progress: 0,
+        targetView: null,
+        zoomX: LOGICAL_W / 2,
+        zoomY: LOGICAL_H / 2,
+        switched: false
+      },
+      // Per-environment interactive state
+      env: {
+        emerald: {
+          lightsOn: true,
+          ripples: [],
+          sparks: [],
+          smoke: [],
+          leaves: [],
+          fireflies: [],
+          fishing: {
+            active: false,
+            phase: 'idle', // 'idle' | 'casting' | 'waiting' | 'bite' | 'reeling' | 'caught'
+            castProgress: 0,
+            waitTimer: 0,
+            nibbleTimer: 0,
+            biteTimer: 0,
+            bobberX: 320,
+            bobberY: 305,
+            targetX: 320,
+            targetY: 305,
+            currentFish: null,
+            reelPos: 0.5,
+            reelDir: 1,
+            reelSpeed: 1.15,
+            zoneStart: 0.35,
+            zoneWidth: 0.28,
+            hitsNeeded: 1,
+            hitsDone: 0,
+            catchArc: 0,
+            hoveredDock: false,
+            shadows: [
+              { x: 220, y: 305, vx: 14, size: 7 },
+              { x: 430, y: 322, vx: -11, size: 9 }
+            ],
+            progress: loadFishingProgress()
+          }
+        },
+        neon: {
+          trainX: -80,
+          trainBoost: 0,
+          beaconAlpha: 0,
+          signPulse: 0,
+          hoveredParkour: false,
+          rain: [],
+          sparks: [],
+          parkour: {
+            active: false,
+            won: false,
+            timer: 0,
+            camY: 0,
+            orbsCollected: 0,
+            player: {
+              x: 70, y: 288, w: 12, h: 18,
+              vx: 0, vy: 0, facing: 1,
+              onGround: false, onWall: 0,
+              coyote: 0, jumpBuffer: 0,
+              springLock: 0, trail: []
+            },
+            platforms: [],
+            springs: [],
+            orbs: [],
+            particles: [],
+            progress: loadParkourProgress()
+          }
+        },
+        frost: {
+          crystalWaves: [],
+          auroraSurge: 0,
+          hoveredBar: false,
+          snow: [],
+          sparkles: [],
+          snowball: {
+            active: false,
+            roundOver: false,
+            timeLeft: 45,
+            score: 0,
+            hits: 0,
+            throws: 0,
+            streak: 0,
+            charging: false,
+            power: 0,
+            powerDir: 1,
+            handRecoil: 0,
+            aimX: LOGICAL_W / 2,
+            aimY: 220,
+            snowmen: [],
+            balls: [],
+            splats: [],
+            popups: [],
+            spawnTimer: 0,
+            progress: loadSnowProgress()
+          }
+        }
+      },
+      // World map ambient entities
+      world: {
+        balloonX: 215,
+        airshipX: 520,
+        birds: [
+          { x: 100, y: 84, speed: 12, phase: 0 },
+          { x: 112, y: 90, speed: 12, phase: 1.4 },
+          { x: 430, y: 74, speed: 10, phase: 2.8 }
+        ]
+      }
+    };
+
+    // -------------------------------------------------------------------------
+    // 3. CANVAS SETUP & 16-BIT PIXEL-ART PRIMITIVES
+    // -------------------------------------------------------------------------
+    const canvas = document.getElementById('worldCanvas');
+    const ctx = canvas.getContext('2d', { alpha: false });
+    canvas.width = PIXEL_W;
+    canvas.height = PIXEL_H;
+    ctx.imageSmoothingEnabled = false;
+
+    const clockCanvas = document.getElementById('clockCanvas');
+    const clockCtx = clockCanvas.getContext('2d');
+    clockCtx.imageSmoothingEnabled = false;
+
+    // Viewport mapping (cover mode so full screen is always filled with crisp pixels)
+    let viewScale = 1;
+    let viewOffsetX = 0;
+    let viewOffsetY = 0;
+
+    function updateViewportMetrics() {
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      viewScale = Math.max(vw / LOGICAL_W, vh / LOGICAL_H);
+      const drawW = LOGICAL_W * viewScale;
+      const drawH = LOGICAL_H * viewScale;
+      viewOffsetX = (vw - drawW) / 2;
+      viewOffsetY = (vh - drawH) / 2;
+      canvas.style.width = `${drawW}px`;
+      canvas.style.height = `${drawH}px`;
+      canvas.style.left = `${viewOffsetX}px`;
+      canvas.style.top = `${viewOffsetY}px`;
+      canvas.style.right = 'auto';
+      canvas.style.bottom = 'auto';
+    }
+
+    function screenToLogical(clientX, clientY) {
+      return {
+        x: (clientX - viewOffsetX) / viewScale,
+        y: (clientY - viewOffsetY) / viewScale
+      };
+    }
+
+    // Integer-snapped pixel rectangle (snaps to crisp 16-bit texels on main canvas)
+    function pxRect(c, x, y, w, h, color) {
+      if (w <= 0 || h <= 0) return;
+      c.fillStyle = color;
+      if (c === ctx) {
+        const sx = Math.round(x / 2) * 2;
+        const sy = Math.round(y / 2) * 2;
+        const sw = Math.max(2, Math.round(w / 2) * 2);
+        const sh = Math.max(2, Math.round(h / 2) * 2);
+        c.fillRect(sx, sy, sw, sh);
+      } else {
+        c.fillRect(Math.round(x), Math.round(y), Math.max(1, Math.round(w)), Math.max(1, Math.round(h)));
+      }
+    }
+
+    // Stepped 16-bit pixel-art circle (crisp scanline rasterization)
+    function pxCircle(c, cx, cy, r, color) {
+      if (r <= 0) return;
+      c.fillStyle = color;
+      const step = c === ctx ? 2 : 1;
+      const icx = Math.round(cx / step) * step;
+      const icy = Math.round(cy / step) * step;
+      const ir = Math.max(step, Math.round(r / step) * step);
+      const r2 = ir * ir;
+      for (let dy = -ir; dy <= ir; dy += step) {
+        const span = Math.floor(Math.sqrt(Math.max(0, r2 - dy * dy)) / step) * step;
+        if (span > 0) {
+          c.fillRect(icx - span, icy + dy, span * 2, step);
+        }
+      }
+    }
+
+    // Stepped 16-bit pixel light halo
+    function pxGlow(c, cx, cy, r, color, alpha = 0.25) {
+      if (r <= 0 || alpha <= 0) return;
+      c.save();
+      c.globalAlpha = alpha * 0.45;
+      pxCircle(c, cx, cy, r, color);
+      c.globalAlpha = alpha * 0.7;
+      pxCircle(c, cx, cy, r * 0.65, color);
+      c.globalAlpha = alpha;
+      pxCircle(c, cx, cy, r * 0.35, color);
+      c.restore();
+    }
+
+    // Cached 2x2 Bayer dither patterns for fast, authentic 16-bit sky gradients
+    const ditherPatternCache = new Map();
+    function getDitherPattern(c, color, level) {
+      const key = `${color}_${level}`;
+      if (ditherPatternCache.has(key)) return ditherPatternCache.get(key);
+      const tile = document.createElement('canvas');
+      tile.width = 4;
+      tile.height = 4;
+      const tc = tile.getContext('2d');
+      tc.fillStyle = color;
+      // Each 2x2 logical block maps to 1 crisp 16-bit texel on the 320x180 framebuffer
+      if (level >= 1) tc.fillRect(0, 0, 2, 2);
+      if (level >= 2) tc.fillRect(2, 2, 2, 2);
+      if (level >= 3) tc.fillRect(2, 0, 2, 2);
+      const pat = c.createPattern(tile, 'repeat');
+      ditherPatternCache.set(key, pat);
+      return pat;
+    }
+
+    // 16-Bit Bayer-dithered sky gradient renderer
+    function drawDitherSky(c, yStart, yEnd, palette) {
+      const totalH = yEnd - yStart;
+      const bands = palette.length;
+      if (bands === 0 || totalH <= 0) return;
+      const bandH = totalH / bands;
+
+      for (let i = 0; i < bands; i++) {
+        const by = Math.round((yStart + i * bandH) / 2) * 2;
+        const nextY = i === bands - 1 ? yEnd : Math.round((yStart + (i + 1) * bandH) / 2) * 2;
+        const bh = Math.max(2, nextY - by);
+
+        c.fillStyle = palette[i];
+        c.fillRect(0, by, LOGICAL_W, bh);
+
+        // 3-step Bayer dither seam transitioning into the next sky band
+        if (i < bands - 1) {
+          const nextCol = palette[i + 1];
+          const seam = Math.min(12, Math.floor(bh / 4) * 2);
+          if (seam >= 6) {
+            const s1 = Math.max(2, Math.floor(seam / 3 / 2) * 2);
+            c.fillStyle = getDitherPattern(c, nextCol, 1);
+            c.fillRect(0, nextY - s1 * 3, LOGICAL_W, s1);
+            c.fillStyle = getDitherPattern(c, nextCol, 2);
+            c.fillRect(0, nextY - s1 * 2, LOGICAL_W, s1);
+            c.fillStyle = getDitherPattern(c, nextCol, 3);
+            c.fillRect(0, nextY - s1, LOGICAL_W, s1);
+          }
+        }
+      }
+    }
+
+    // Fluffy 16-bit pixel-art cloud with time-of-day shading
+    function drawPixelCloud(c, x, y, s = 1, tod = 'day') {
+      const p = {
+        day: { sh: '#93c5fd', mid: '#e0f2fe', hi: '#ffffff' },
+        sunset: { sh: '#9d174d', mid: '#fb923c', hi: '#fef08a' },
+        night: { sh: '#0f172a', mid: '#1e293b', hi: '#334155' }
+      }[tod] || { sh: '#93c5fd', mid: '#e0f2fe', hi: '#ffffff' };
+
+      // Base underside shadow
+      pxRect(c, x - 18 * s, y + 1 * s, 36 * s, 6 * s, p.sh);
+      pxCircle(c, x - 14 * s, y + 1 * s, 6 * s, p.sh);
+      pxCircle(c, x + 14 * s, y + 1 * s, 5 * s, p.sh);
+
+      // Mid volume puffs
+      pxRect(c, x - 16 * s, y - 2 * s, 32 * s, 7 * s, p.mid);
+      pxCircle(c, x - 10 * s, y - 2 * s, 7 * s, p.mid);
+      pxCircle(c, x + 9 * s, y - 2 * s, 6 * s, p.mid);
+      pxCircle(c, x - 1 * s, y - 6 * s, 9 * s, p.mid);
+
+      // Bright top highlights
+      pxCircle(c, x - 8 * s, y - 3 * s, 6 * s, p.hi);
+      pxCircle(c, x + 8 * s, y - 3 * s, 5 * s, p.hi);
+      pxCircle(c, x - 1 * s, y - 7 * s, 8 * s, p.hi);
+    }
+
+    // Twinkling 16-bit pixel starfield for sunset & night skies
+    function drawStars(c, alpha = 0.8) {
+      c.save();
+      for (let i = 0; i < 48; i++) {
+        const sx = (i * 97 + 19) % LOGICAL_W;
+        const sy = (i * 53 + 7) % 165;
+        const twinkle = 0.45 + 0.55 * Math.sin(state.time * (1.8 + (i % 4) * 0.7) + i);
+        c.globalAlpha = alpha * twinkle;
+        pxRect(c, sx, sy, 2, 2, i % 5 === 0 ? '#bae6fd' : '#ffffff');
+      }
+      c.restore();
+    }
+
+    function drawIslandBadge(c, cx, cy, text, accent, highlight = false) {
+      c.save();
+      c.font = 'bold 14px Silkscreen, monospace';
+      const tw = c.measureText(text).width;
+      const bw = Math.ceil((tw + 20) / 2) * 2;
+      const bh = 22;
+      const bx = Math.round((cx - bw / 2) / 2) * 2;
+      const by = Math.round((cy - bh / 2) / 2) * 2;
+
+      pxRect(c, bx - 2, by - 2, bw + 4, bh + 4, highlight ? accent : '#090e1a');
+      pxRect(c, bx, by, bw, bh, highlight ? '#162447' : '#0f172a');
+      pxRect(c, bx, by, bw, 4, highlight ? '#fef08a' : accent);
+      // Small downward pointer chevron under badge
+      pxRect(c, Math.round(cx / 2) * 2 - 4, by + bh, 8, 2, highlight ? accent : '#090e1a');
+      pxRect(c, Math.round(cx / 2) * 2 - 2, by + bh + 2, 4, 2, highlight ? accent : '#090e1a');
+
+      c.fillStyle = highlight ? '#fef08a' : '#ffffff';
+      c.textAlign = 'center';
+      c.textBaseline = 'middle';
+      c.fillText(text, Math.round(cx), by + 13);
+      c.restore();
+    }
+
+    // Particle multiplier helper
+    function getDensityMult() {
+      if (state.particleDensity === 'low') return 0.45;
+      if (state.particleDensity === 'high') return 1.6;
+      return 1.0;
+    }
+
+    // -------------------------------------------------------------------------
+    // 4A. WORLD MAP SCENE RENDERER
+    // -------------------------------------------------------------------------
+    function renderWorldMap(c) {
+      const tod = state.timeOfDay;
+      const px = state.mouse.smoothX;
+      const py = state.mouse.smoothY;
+
+      // 1. Sky gradient
+      const skyPalettes = {
+        day: ['#2563eb', '#3b82f6', '#60a5fa', '#93c5fd', '#bae6fd'],
+        sunset: ['#311042', '#7c2d64', '#c2415c', '#f97316', '#fde047'],
+        night: ['#050816', '#0c142c', '#132044', '#1e2f5c', '#293f73']
+      };
+      drawDitherSky(c, 0, 170, skyPalettes[tod]);
+
+      if (tod === 'night') drawStars(c, 0.9);
+      if (tod === 'sunset') drawStars(c, 0.25);
+
+      // 2. Far parallax clouds
+      const farX = -px * 8;
+      const farY = -py * 3;
+      drawPixelCloud(c, 95 + farX + Math.sin(state.time * 0.12) * 8, 52 + farY, 1.35, tod);
+      drawPixelCloud(c, 455 + farX - Math.sin(state.time * 0.1) * 6, 46 + farY, 1.2, tod);
+      drawPixelCloud(c, 585 + farX, 66 + farY, 1.45, tod);
+      drawPixelCloud(c, 265 + farX, 74 + farY, 0.75, tod);
+
+      // 3. Curved Ocean Horizon
+      const oceanTop = 104 - py * 4;
+      const oceanColors = {
+        day: { rim: '#38bdf8', mid: '#0284c7', deep: '#1d4ed8', wave: '#7dd3fc' },
+        sunset: { rim: '#fb923c', mid: '#6d28d9', deep: '#1e1b4b', wave: '#fdba74' },
+        night: { rim: '#1e3a8a', mid: '#0f172a', deep: '#070d1f', wave: '#38bdf8' }
+      }[tod];
+
+      // Draw curved planet/archipelago horizon using wide pixel arc
+      c.save();
+      c.fillStyle = oceanColors.rim;
+      c.beginPath();
+      c.ellipse(LOGICAL_W / 2 - px * 4, oceanTop + 445, 760, 445, 0, Math.PI, Math.PI * 2);
+      c.fill();
+
+      c.fillStyle = oceanColors.mid;
+      c.beginPath();
+      c.ellipse(LOGICAL_W / 2 - px * 4, oceanTop + 458, 760, 445, 0, Math.PI, Math.PI * 2);
+      c.fill();
+
+      c.fillStyle = oceanColors.deep;
+      c.fillRect(0, oceanTop + 95, LOGICAL_W, LOGICAL_H - oceanTop);
+      c.restore();
+
+      // Animated ocean shimmer wavelets
+      c.save();
+      c.globalAlpha = tod === 'night' ? 0.35 : 0.55;
+      for (let i = 0; i < 42; i++) {
+        const wy = Math.floor(oceanTop + 16 + (i * 19) % 225);
+        const wx = Math.floor(((i * 89 + state.time * (6 + (i % 4) * 2)) % (LOGICAL_W + 40)) - 20 - px * 10);
+        const wl = 6 + (i % 4) * 3;
+        pxRect(c, wx, wy, wl, 1, oceanColors.wave);
+        if (i % 3 === 0) pxRect(c, wx + 2, wy + 2, wl - 3, 1, oceanColors.wave);
+      }
+      c.restore();
+
+      // 4. Ambient Flying Sprites (Hot Air Balloon, Airship, Seabirds)
+      drawWorldSprites(c, px, py);
+
+      // 5. Render the 3 Clickable 64-bit Pixel Islands (back-to-front by Y)
+      const sortedIslands = [...WORLD_ISLANDS].sort((a, b) => a.y - b.y);
+      for (const isl of sortedIslands) {
+        const isHover = state.hoveredIsland === isl.id;
+        const targetElev = isHover ? 7 : 0;
+        state.islandElev[isl.id] += (targetElev - state.islandElev[isl.id]) * 0.14;
+
+        const bob = Math.sin(state.time * 1.8 + isl.bobPhase) * 2.2;
+        const ix = Math.round(isl.x - px * 16);
+        const iy = Math.round(isl.y - py * 8 + bob - state.islandElev[isl.id]);
+
+        // Water ripple ring under island
+        const ripR = isl.rx * 0.85 + Math.sin(state.time * 2.4 + isl.bobPhase) * 3;
+        c.save();
+        c.strokeStyle = isHover ? isl.accent : oceanColors.wave;
+        c.globalAlpha = isHover ? 0.8 : 0.4;
+        c.lineWidth = 2;
+        c.beginPath();
+        c.ellipse(ix, Math.round(isl.y - py * 8 + 20), ripR, isl.ry * 0.38, 0, 0, Math.PI * 2);
+        c.stroke();
+        c.restore();
+
+        // Hover pixel glow aura
+        if (state.islandElev[isl.id] > 0.5) {
+          pxGlow(c, ix, iy - 4, isl.rx * 0.72, isl.accent, 0.18 * (state.islandElev[isl.id] / 7));
+        }
+
+        // Draw specific island pixel art
+        if (isl.id === 'emerald') drawWorldEmeraldIsland(c, ix, iy, tod);
+        if (isl.id === 'neon') drawWorldNeonIsland(c, ix, iy, tod);
+        if (isl.id === 'frost') drawWorldFrostIsland(c, ix, iy, tod);
+
+        // Hover floating pixel title badge
+        if (isHover && !state.transition.active) {
+          drawIslandBadge(c, ix, iy - isl.ry - 18, isl.label, isl.accent);
+        }
+      }
+
+      // 6. Foreground framing clouds (strongest parallax)
+      const nearX = -px * 24;
+      const nearY = -py * 12;
+      drawPixelCloud(c, 42 + nearX, 338 + nearY, 2.2, tod);
+      drawPixelCloud(c, 598 + nearX, 336 + nearY, 2.3, tod);
+      drawPixelCloud(c, 165 + nearX, 354 + nearY, 1.5, tod);
+      drawPixelCloud(c, 475 + nearX, 355 + nearY, 1.5, tod);
+    }
+
+    function drawWorldSprites(c, px, py) {
+      // Hot Air Balloon drifting gently
+      state.world.balloonX += 0.08;
+      if (state.world.balloonX > LOGICAL_W + 30) state.world.balloonX = -30;
+      const bx = Math.round(state.world.balloonX - px * 12);
+      const by = Math.round(108 + Math.sin(state.time * 1.4) * 5 - py * 6);
+      pxCircle(c, bx, by, 10, '#ef4444');
+      pxRect(c, bx - 4, by - 9, 8, 18, '#facc15');
+      pxRect(c, bx - 2, by - 10, 4, 20, '#38bdf8');
+      pxRect(c, bx - 3, by + 11, 6, 4, '#78350f'); // basket
+      pxRect(c, bx - 2, by + 9, 1, 2, '#d6d3d1');
+      pxRect(c, bx + 1, by + 9, 1, 2, '#d6d3d1');
+
+      // Small Pixel Airship on right
+      state.world.airshipX -= 0.11;
+      if (state.world.airshipX < -40) state.world.airshipX = LOGICAL_W + 40;
+      const ax = Math.round(state.world.airshipX - px * 10);
+      const ay = Math.round(118 + Math.cos(state.time * 1.2) * 3 - py * 5);
+      pxRect(c, ax - 10, ay - 4, 20, 8, '#c084fc');
+      pxRect(c, ax - 8, ay - 5, 16, 2, '#e9d5ff');
+      pxRect(c, ax + 10, ay - 3, 4, 6, '#9333ea'); // tail fin
+      pxRect(c, ax - 4, ay + 4, 8, 3, '#475569'); // gondola
+
+      // Tiny animated seabirds
+      for (const b of state.world.birds) {
+        b.x = (b.x + b.speed * 0.016) % (LOGICAL_W + 20);
+        const wing = Math.sin(state.time * 8 + b.phase) > 0 ? -1 : 1;
+        const x = Math.round(b.x - px * 10);
+        const y = Math.round(b.y - py * 5);
+        pxRect(c, x, y, 2, 1, '#f8fafc');
+        pxRect(c, x - 2, y + wing, 2, 1, '#e2e8f0');
+        pxRect(c, x + 2, y + wing, 2, 1, '#e2e8f0');
+      }
+    }
+
+    // World Map Island 1: Emerald Canopy miniature
+    function drawWorldEmeraldIsland(c, x, y, tod) {
+      // Rocky cliff underside
+      pxRect(c, x - 48, y + 2, 96, 16, '#78350f');
+      pxRect(c, x - 40, y + 14, 80, 10, '#5c280b');
+      pxRect(c, x - 26, y + 22, 52, 6, '#451a03');
+      // Lush grass top
+      pxRect(c, x - 52, y - 8, 104, 12, '#16a34a');
+      pxRect(c, x - 46, y - 12, 92, 8, '#22c55e');
+      pxRect(c, x - 36, y - 14, 72, 4, '#4ade80');
+
+      // Dense pixel forest canopy
+      const trees = [
+        [-34, -22, 12], [-20, -28, 14], [-4, -30, 15], [14, -27, 13], [30, -21, 11]
+      ];
+      for (const [tx, ty, r] of trees) {
+        pxCircle(c, x + tx, y + ty + 3, r, '#14532d');
+        pxCircle(c, x + tx, y + ty, r - 1, '#15803d');
+        pxCircle(c, x + tx - 2, y + ty - 3, r - 4, '#22c55e');
+      }
+
+      // Cozy timber cabin
+      pxRect(c, x - 14, y - 14, 18, 11, '#92400e');
+      pxRect(c, x - 16, y - 18, 22, 5, '#b45309');
+      pxRect(c, x - 12, y - 21, 14, 3, '#d97706');
+      // Glowing warm window
+      pxRect(c, x - 9, y - 10, 4, 4, tod === 'day' ? '#fde047' : '#fbbf24');
+      pxRect(c, x - 2, y - 10, 4, 4, tod === 'day' ? '#fde047' : '#fbbf24');
+
+      // Tiny wooden pier
+      pxRect(c, x - 48, y + 16, 16, 4, '#92400e');
+      pxRect(c, x - 46, y + 20, 2, 5, '#451a03');
+      pxRect(c, x - 36, y + 20, 2, 5, '#451a03');
+    }
+
+    // World Map Island 2: Neon Citadel miniature
+    function drawWorldNeonIsland(c, x, y, tod) {
+      // Base platform & monorail ring
+      pxRect(c, x - 58, y + 4, 116, 14, '#1e293b');
+      pxRect(c, x - 48, y + 16, 96, 8, '#0f172a');
+      pxRect(c, x - 62, y - 2, 124, 8, '#334155');
+      // Neon rim strip
+      pxRect(c, x - 60, y + 3, 120, 2, '#38bdf8');
+
+      // Cyberpunk skyscrapers
+      pxRect(c, x - 44, y - 34, 18, 34, '#1e1b4b');
+      pxRect(c, x + 26, y - 42, 18, 42, '#0f172a');
+      pxRect(c, x + 10, y - 28, 16, 28, '#1e293b');
+
+      // Central Fantasy Castle with purple spires
+      pxRect(c, x - 24, y - 38, 40, 38, '#312e81');
+      pxRect(c, x - 20, y - 50, 12, 16, '#4338ca');
+      pxRect(c, x + 2, y - 46, 12, 14, '#4338ca');
+      pxRect(c, x - 8, y - 58, 14, 24, '#4f46e5');
+
+      // Purple pointed castle roofs
+      const spires = [[-14, -50], [8, -46], [-1, -58]];
+      for (const [sx, sy] of spires) {
+        pxRect(c, x + sx - 5, y + sy - 4, 10, 4, '#9333ea');
+        pxRect(c, x + sx - 3, y + sy - 9, 6, 5, '#a855f7');
+        pxRect(c, x + sx - 1, y + sy - 14, 2, 5, '#e879f9');
+      }
+
+      // Glowing neon billboards & windows
+      const pulse = Math.sin(state.time * 4) > 0 ? '#f472b6' : '#38bdf8';
+      pxRect(c, x - 40, y - 24, 10, 6, '#38bdf8');
+      pxRect(c, x + 29, y - 32, 11, 5, '#e879f9');
+      pxRect(c, x - 18, y - 20, 14, 5, pulse);
+      pxRect(c, x + 2, y - 16, 10, 5, '#22d3ee');
+      if (tod !== 'day') {
+        pxGlow(c, x, y - 22, 34, '#c084fc', 0.16);
+      }
+    }
+
+    // World Map Island 3: Frostspire Peak miniature
+    function drawWorldFrostIsland(c, x, y, tod) {
+      // Glacial ice shelf base
+      pxRect(c, x - 48, y + 4, 96, 14, '#0284c7');
+      pxRect(c, x - 38, y + 16, 76, 8, '#0369a1');
+      pxRect(c, x - 52, y - 6, 104, 12, '#bae6fd');
+      pxRect(c, x - 44, y - 10, 88, 6, '#f0f9ff');
+
+      // Faceted Ice Castle Spires
+      // Left spire
+      pxRect(c, x - 28, y - 34, 12, 26, '#7dd3fc');
+      pxRect(c, x - 26, y - 42, 8, 8, '#bae6fd');
+      pxRect(c, x - 24, y - 48, 4, 6, '#f0f9ff');
+      // Right spire
+      pxRect(c, x + 16, y - 30, 12, 22, '#38bdf8');
+      pxRect(c, x + 18, y - 38, 8, 8, '#bae6fd');
+      pxRect(c, x + 20, y - 44, 4, 6, '#ffffff');
+      // Center grand crystal spire
+      pxRect(c, x - 10, y - 48, 20, 40, '#38bdf8');
+      pxRect(c, x - 8, y - 48, 8, 40, '#bae6fd'); // bright facet
+      pxRect(c, x - 6, y - 58, 12, 10, '#e0f2fe');
+      pxRect(c, x - 3, y - 66, 6, 8, '#ffffff');
+
+      // Shimmering crystal highlights
+      const glint = Math.sin(state.time * 3.5) > 0.3;
+      if (glint) {
+        pxRect(c, x - 2, y - 62, 2, 2, '#ffffff');
+        pxRect(c, x + 20, y - 34, 2, 2, '#ffffff');
+      }
+      if (tod !== 'day') {
+        pxGlow(c, x, y - 28, 28, '#67e8f9', 0.2);
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // 4B. ENVIRONMENT 1: EMERALD CANOPY (FOREST VILLAGE)
+    // -------------------------------------------------------------------------
+    function initEmeraldParticles() {
+      const e = state.env.emerald;
+      if (e.leaves.length === 0) {
+        for (let i = 0; i < 28; i++) {
+          e.leaves.push({
+            x: Math.random() * LOGICAL_W,
+            y: Math.random() * 260,
+            vx: 8 + Math.random() * 14,
+            vy: 6 + Math.random() * 10,
+            phase: Math.random() * 6.28,
+            color: i % 3 === 0 ? '#4ade80' : (i % 3 === 1 ? '#22c55e' : '#facc15')
+          });
+        }
+      }
+      if (e.fireflies.length === 0) {
+        for (let i = 0; i < 24; i++) {
+          e.fireflies.push({
+            x: 40 + Math.random() * (LOGICAL_W - 80),
+            y: 120 + Math.random() * 150,
+            phase: Math.random() * 6.28,
+            speed: 0.7 + Math.random() * 1.2
+          });
+        }
+      }
+    }
+
+    function renderEmeraldScene(c, dt) {
+      initEmeraldParticles();
+      const tod = state.timeOfDay;
+      const e = state.env.emerald;
+      const px = state.mouse.smoothX;
+      const py = state.mouse.smoothY;
+
+      // 1. Forest Sky
+      const skyPal = {
+        day: ['#0284c7', '#38bdf8', '#7dd3fc', '#bae6fd', '#fef9c3'],
+        sunset: ['#4c1d95', '#be185d', '#f97316', '#fbbf24', '#fef08a'],
+        night: ['#020617', '#0f172a', '#1e293b', '#1e3a5f', '#134e4a']
+      }[tod];
+      drawDitherSky(c, 0, 210, skyPal);
+      if (tod === 'night') drawStars(c, 0.85);
+
+      // 2. Distant misty mountain & pine treeline (parallax layer 1)
+      const p1 = -px * 6;
+      for (let i = -20; i < LOGICAL_W + 40; i += 24) {
+        const h = 42 + Math.sin(i * 0.04) * 18 + (i % 48 === 0 ? 12 : 0);
+        pxRect(c, i + p1, 185 - h, 26, h + 30, tod === 'night' ? '#0f2922' : '#166534');
+        pxRect(c, i + p1 + 6, 178 - h, 14, 12, tod === 'night' ? '#11382d' : '#15803d');
+      }
+
+      // 3. Sunbeams (Day/Sunset)
+      if (tod !== 'night') {
+        c.save();
+        c.globalAlpha = tod === 'day' ? 0.12 : 0.16;
+        c.fillStyle = tod === 'day' ? '#fef08a' : '#fdba74';
+        for (let i = 0; i < 4; i++) {
+          const sx = 90 + i * 145 - px * 8;
+          c.beginPath();
+          c.moveTo(sx, 0);
+          c.lineTo(sx + 48, 0);
+          c.lineTo(sx - 50, 265);
+          c.lineTo(sx - 95, 265);
+          c.closePath();
+          c.fill();
+        }
+        c.restore();
+      }
+
+      // 4. Midground lush forest & grassy clearing (parallax layer 2)
+      const p2 = -px * 12;
+      pxRect(c, 0, 206, LOGICAL_W, 68, tod === 'night' ? '#0b2919' : '#15803d');
+      pxRect(c, 0, 212, LOGICAL_W, 56, tod === 'night' ? '#103823' : '#22c55e');
+
+      // Lush pixel trees framing left and right
+      const treeCoords = [
+        [34, 162, 26], [82, 152, 30], [560, 156, 28], [610, 165, 25], [322, 164, 22]
+      ];
+      for (const [tx, ty, r] of treeCoords) {
+        const x = tx + p2;
+        pxRect(c, x - 5, ty + 14, 10, 42, '#5c280b');
+        pxCircle(c, x, ty + 4, r, tod === 'night' ? '#064e3b' : '#14532d');
+        pxCircle(c, x - 2, ty - 2, r - 3, tod === 'night' ? '#065f46' : '#16a34a');
+        pxCircle(c, x - 6, ty - 8, r - 9, tod === 'night' ? '#047857' : '#4ade80');
+      }
+
+      // 5. Two Cozy Timber Cabins (Interactive Hotspots!)
+      drawEmeraldCabin(c, 152 + p2, 186, 1.0, e.lightsOn, tod);
+      drawEmeraldCabin(c, 422 + p2, 192, 0.9, e.lightsOn, tod);
+
+      // Hanging Lantern Posts
+      const lanterns = [258 + p2, 386 + p2];
+      for (const lx of lanterns) {
+        pxRect(c, lx, 214, 3, 28, '#5c280b');
+        pxRect(c, lx, 214, 9, 2, '#5c280b');
+        pxRect(c, lx + 7, 216, 4, 6, e.lightsOn ? '#fde047' : '#475569');
+        if (e.lightsOn) {
+          pxGlow(c, lx + 9, 219, 16, '#fbbf24', tod === 'night' ? 0.35 : 0.18);
+        }
+      }
+
+      // 6. Sparkling Forest Lake & Wooden Pier (Foreground)
+      const lakeY = 266;
+      const waterPal = {
+        day: ['#0284c7', '#0369a1', '#075985'],
+        sunset: ['#9d4edd', '#6d28d9', '#3b0764'],
+        night: ['#0c4a6e', '#082f49', '#020617']
+      }[tod];
+      pxRect(c, 0, lakeY, LOGICAL_W, 94, waterPal[0]);
+      pxRect(c, 0, lakeY + 26, LOGICAL_W, 68, waterPal[1]);
+      pxRect(c, 0, lakeY + 58, LOGICAL_W, 36, waterPal[2]);
+
+      // Sparkling water highlights
+      for (let i = 0; i < 30; i++) {
+        const wx = ((i * 73 + state.time * 12) % LOGICAL_W);
+        const wy = lakeY + 6 + (i * 17) % 82;
+        pxRect(c, wx, wy, 8 + (i % 4) * 3, 1, tod === 'sunset' ? '#fdba74' : '#7dd3fc');
+      }
+
+      // Wooden Pier extending over water
+      const pierX = 278 + p2;
+      pxRect(c, pierX, 254, 84, 16, '#78350f');
+      for (let pxPlank = 0; pxPlank < 84; pxPlank += 8) {
+        pxRect(c, pierX + pxPlank, 254, 6, 15, '#92400e');
+        pxRect(c, pierX + pxPlank, 254, 6, 2, '#b45309');
+      }
+      // Pier posts
+      pxRect(c, pierX + 4, 270, 5, 16, '#451a03');
+      pxRect(c, pierX + 75, 270, 5, 16, '#451a03');
+
+      // Animated Pixel Angler on the Pier & Fishing Mini-Game Renderer
+      renderEmeraldFishing(c, dt, pierX);
+
+      // 7. Interactive Water Ripples
+      for (let i = e.ripples.length - 1; i >= 0; i--) {
+        const rp = e.ripples[i];
+        rp.r += dt * 32;
+        rp.alpha -= dt * 0.65;
+        if (rp.alpha <= 0) {
+          e.ripples.splice(i, 1);
+          continue;
+        }
+        c.save();
+        c.strokeStyle = '#bae6fd';
+        c.globalAlpha = rp.alpha;
+        c.lineWidth = 2;
+        c.beginPath();
+        c.ellipse(rp.x, rp.y, rp.r, rp.r * 0.35, 0, 0, Math.PI * 2);
+        c.stroke();
+        c.restore();
+      }
+
+      // 8. Chimney Smoke & Click Sparks
+      if (Math.random() < 0.14 * getDensityMult()) {
+        e.smoke.push({ x: 188 + p2, y: 170, vy: -14 - Math.random() * 8, vx: 6 + Math.random() * 6, r: 3, alpha: 0.7 });
+      }
+      for (let i = e.smoke.length - 1; i >= 0; i--) {
+        const sm = e.smoke[i];
+        sm.x += sm.vx * dt;
+        sm.y += sm.vy * dt;
+        sm.r += dt * 2.5;
+        sm.alpha -= dt * 0.28;
+        if (sm.alpha <= 0) { e.smoke.splice(i, 1); continue; }
+        c.save();
+        c.globalAlpha = sm.alpha;
+        pxCircle(c, sm.x, sm.y, sm.r, '#e2e8f0');
+        c.restore();
+      }
+
+      for (let i = e.sparks.length - 1; i >= 0; i--) {
+        const sp = e.sparks[i];
+        sp.x += sp.vx * dt;
+        sp.y += sp.vy * dt;
+        sp.vy += 28 * dt;
+        sp.life -= dt;
+        if (sp.life <= 0) { e.sparks.splice(i, 1); continue; }
+        pxRect(c, sp.x, sp.y, 2, 2, sp.color);
+      }
+
+      // 9. Drifting Leaves & Fireflies
+      const leafCount = Math.floor(e.leaves.length * getDensityMult());
+      for (let i = 0; i < Math.min(leafCount, e.leaves.length); i++) {
+        const lf = e.leaves[i];
+        lf.x += lf.vx * dt;
+        lf.y += (lf.vy + Math.sin(state.time * 3 + lf.phase) * 6) * dt;
+        if (lf.x > LOGICAL_W + 10) lf.x = -10;
+        if (lf.y > 266) lf.y = -10;
+        pxRect(c, lf.x, lf.y, 3, 2, lf.color);
+      }
+
+      const ffCount = Math.floor(e.fireflies.length * getDensityMult());
+      for (let i = 0; i < Math.min(ffCount, e.fireflies.length); i++) {
+        const ff = e.fireflies[i];
+        const fx = ff.x + Math.sin(state.time * ff.speed + ff.phase) * 14;
+        const fy = ff.y + Math.cos(state.time * ff.speed * 1.3 + ff.phase) * 10;
+        const glow = 0.4 + 0.6 * Math.sin(state.time * 4 + ff.phase);
+        pxGlow(c, fx, fy, 4, '#fde047', glow * (tod === 'day' ? 0.25 : 0.6));
+        pxRect(c, fx, fy, 2, 2, '#fef08a');
+      }
+    }
+
+    function drawEmeraldCabin(c, x, y, s, lightsOn, tod) {
+      // Chimney
+      pxRect(c, x + 32 * s, y - 16 * s, 9 * s, 22 * s, '#64748b');
+      pxRect(c, x + 30 * s, y - 18 * s, 13 * s, 4 * s, '#94a3b8');
+      // Cabin walls
+      pxRect(c, x, y + 6 * s, 54 * s, 32 * s, '#78350f');
+      pxRect(c, x + 2 * s, y + 8 * s, 50 * s, 28 * s, '#92400e');
+      // Timber roof
+      pxRect(c, x - 6 * s, y + 2 * s, 66 * s, 8 * s, '#b45309');
+      pxRect(c, x + 2 * s, y - 5 * s, 50 * s, 8 * s, '#d97706');
+      pxRect(c, x + 12 * s, y - 11 * s, 30 * s, 6 * s, '#f59e0b');
+      // Door
+      pxRect(c, x + 22 * s, y + 20 * s, 10 * s, 18 * s, '#451a03');
+      // Windows
+      const winCol = lightsOn ? '#fde047' : '#1e293b';
+      pxRect(c, x + 7 * s, y + 16 * s, 10 * s, 10 * s, winCol);
+      pxRect(c, x + 37 * s, y + 16 * s, 10 * s, 10 * s, winCol);
+      if (lightsOn) {
+        const glowA = tod === 'night' ? 0.34 : 0.15;
+        pxGlow(c, x + 12 * s, y + 21 * s, 14 * s, '#fbbf24', glowA);
+        pxGlow(c, x + 42 * s, y + 21 * s, 14 * s, '#fbbf24', glowA);
+      }
+    }
+
+    // Programmatic 64-bit Pixel-Art Fish Sprites (7 Species)
+    function drawFishSprite(c, fishId, cx, cy, s = 1) {
+      c.save();
+      c.translate(Math.round(cx), Math.round(cy));
+      if (fishId === 'minnow') {
+        pxRect(c, -8 * s, -3 * s, 14 * s, 6 * s, '#10b981');
+        pxRect(c, -6 * s, -4 * s, 10 * s, 2 * s, '#34d399');
+        pxRect(c, -6 * s, 1 * s, 10 * s, 2 * s, '#a7f3d0');
+        pxRect(c, -12 * s, -4 * s, 4 * s, 8 * s, '#059669'); // tail
+        pxRect(c, 3 * s, -2 * s, 2 * s, 2 * s, '#0f172a'); // eye
+      } else if (fishId === 'carp') {
+        pxRect(c, -10 * s, -5 * s, 18 * s, 10 * s, '#65a30d');
+        pxRect(c, -8 * s, -6 * s, 14 * s, 3 * s, '#4d7c0f');
+        pxRect(c, -6 * s, 2 * s, 12 * s, 3 * s, '#bef264');
+        pxRect(c, -15 * s, -5 * s, 5 * s, 10 * s, '#3f6212');
+        pxRect(c, 5 * s, -2 * s, 2 * s, 2 * s, '#0f172a');
+      } else if (fishId === 'trout') {
+        pxRect(c, -11 * s, -4 * s, 20 * s, 8 * s, '#f59e0b');
+        pxRect(c, -9 * s, -5 * s, 16 * s, 3 * s, '#fbbf24');
+        pxRect(c, -7 * s, 1 * s, 14 * s, 3 * s, '#fef08a');
+        pxRect(c, -4 * s, -1 * s, 2 * s, 2 * s, '#ea580c');
+        pxRect(c, 1 * s, -2 * s, 2 * s, 2 * s, '#ea580c');
+        pxRect(c, -15 * s, -4 * s, 4 * s, 8 * s, '#d97706');
+        pxRect(c, 6 * s, -2 * s, 2 * s, 2 * s, '#0f172a');
+      } else if (fishId === 'catfish') {
+        pxRect(c, -12 * s, -4 * s, 22 * s, 9 * s, '#0d9488');
+        pxRect(c, -10 * s, -5 * s, 18 * s, 3 * s, '#14b8a6');
+        pxRect(c, -16 * s, -3 * s, 5 * s, 7 * s, '#115e59');
+        pxRect(c, 10 * s, 1 * s, 5 * s, 1 * s, '#99f6e4'); // whiskers
+        pxRect(c, 9 * s, 3 * s, 4 * s, 1 * s, '#99f6e4');
+        pxRect(c, 6 * s, -2 * s, 2 * s, 2 * s, '#0f172a');
+      } else if (fishId === 'koi') {
+        pxRect(c, -11 * s, -5 * s, 20 * s, 10 * s, '#f8fafc');
+        pxRect(c, -8 * s, -5 * s, 8 * s, 5 * s, '#f97316');
+        pxRect(c, 2 * s, -4 * s, 6 * s, 4 * s, '#ef4444');
+        pxRect(c, -16 * s, -6 * s, 6 * s, 12 * s, '#fbbf24'); // glowing tail
+        pxRect(c, -2 * s, 4 * s, 6 * s, 3 * s, '#fbbf24');
+        pxRect(c, 6 * s, -2 * s, 2 * s, 2 * s, '#0f172a');
+      } else if (fishId === 'eel') {
+        pxRect(c, -16 * s, -3 * s, 10 * s, 5 * s, '#6366f1');
+        pxRect(c, -8 * s, -1 * s, 10 * s, 5 * s, '#a855f7');
+        pxRect(c, 0 * s, -3 * s, 12 * s, 5 * s, '#38bdf8');
+        pxRect(c, -12 * s, -2 * s, 2 * s, 2 * s, '#f0abfc'); // starlight spots
+        pxRect(c, -3 * s, 0 * s, 2 * s, 2 * s, '#bae6fd');
+        pxRect(c, 8 * s, -2 * s, 2 * s, 2 * s, '#ffffff');
+      } else if (fishId === 'boot') {
+        pxRect(c, -6 * s, -9 * s, 9 * s, 13 * s, '#78350f');
+        pxRect(c, -6 * s, 1 * s, 15 * s, 6 * s, '#92400e');
+        pxRect(c, -6 * s, 6 * s, 15 * s, 2 * s, '#451a03'); // sole
+        pxRect(c, -5 * s, -9 * s, 7 * s, 2 * s, '#b45309'); // cuff
+      }
+      c.restore();
+    }
+
+    function pickRandomFish() {
+      const tod = state.timeOfDay;
+      let totalW = 0;
+      const weighted = FISH_ROSTER.map(f => {
+        let w = f.weight;
+        if (f.todBoost && f.todBoost === tod) w *= 2.4;
+        if (f.id === 'koi' && tod === 'night') w *= 1.8;
+        totalW += w;
+        return { fish: f, w };
+      });
+      let r = Math.random() * totalW;
+      for (const item of weighted) {
+        r -= item.w;
+        if (r <= 0) return item.fish;
+      }
+      return FISH_ROSTER[0];
+    }
+
+    function renderEmeraldFishing(c, dt, pierX) {
+      const e = state.env.emerald;
+      const f = e.fishing;
+      const anglerX = Math.round(pierX + 42);
+      const anglerY = 242;
+
+      // Ambient swimming dark pixel fish shadows in the lake
+      for (const sh of f.shadows) {
+        if (f.phase === 'waiting' && Math.abs(sh.x - f.bobberX) < 90) {
+          sh.x += Math.sign(f.bobberX - sh.x) * 16 * dt;
+          sh.y += Math.sign(f.bobberY - sh.y) * 8 * dt;
+        } else {
+          sh.x += sh.vx * dt;
+          if (sh.x < 40) { sh.x = 40; sh.vx = Math.abs(sh.vx); }
+          if (sh.x > LOGICAL_W - 40) { sh.x = LOGICAL_W - 40; sh.vx = -Math.abs(sh.vx); }
+        }
+        c.save();
+        c.globalAlpha = 0.28;
+        pxRect(c, sh.x - sh.size / 2, sh.y, sh.size, 3, '#020617');
+        pxRect(c, sh.x + (sh.vx > 0 ? -sh.size / 2 - 2 : sh.size / 2), sh.y - 1, 2, 5, '#020617');
+        c.restore();
+      }
+
+      // Draw Tiny Animated Pixel Angler on the Wooden Pier
+      const bobIdle = Math.sin(state.time * 3) > 0 ? 0 : 1;
+      // Legs sitting on pier edge
+      pxRect(c, anglerX - 3, anglerY + 12, 3, 5, '#1e3a8a');
+      pxRect(c, anglerX + 1, anglerY + 12, 3, 5, '#1e3a8a');
+      // Tunic/Body
+      pxRect(c, anglerX - 4, anglerY + 4 + bobIdle, 8, 8, '#10b981');
+      pxRect(c, anglerX - 3, anglerY + 5 + bobIdle, 6, 6, '#34d399');
+      // Head & Straw Hat
+      pxRect(c, anglerX - 3, anglerY - 1 + bobIdle, 6, 5, '#fde68a');
+      pxRect(c, anglerX - 6, anglerY - 3 + bobIdle, 12, 2, '#f59e0b');
+      pxRect(c, anglerX - 4, anglerY - 6 + bobIdle, 8, 3, '#fbbf24');
+
+      // Fishing Rod (bends on cast / bite / reel)
+      const rodBend = (f.phase === 'bite' || f.phase === 'reeling') ? 6 + Math.sin(state.time * 24) * 2 : (f.phase === 'casting' ? -4 : 0);
+      const rodTipX = anglerX + 20;
+      const rodTipY = anglerY - 6 + rodBend;
+      c.strokeStyle = '#92400e';
+      c.lineWidth = 4;
+      c.beginPath();
+      c.moveTo(anglerX + 3, anglerY + 7 + bobIdle);
+      c.quadraticCurveTo(anglerX + 13, anglerY - 4, rodTipX, rodTipY);
+      c.stroke();
+
+      // Clear bobbing prompt above the pier so Fishing is immediately discoverable
+      if (!f.active) {
+        const bobTag = Math.round(Math.sin(state.time * 3.6) * 2.5);
+        if (f.hoveredDock) {
+          pxGlow(c, anglerX, anglerY + 14, 34, '#34d399', 0.25);
+          drawIslandBadge(c, anglerX, anglerY - 24 + bobTag, 'CLICK TO FISH!', '#34d399', true);
+        } else {
+          drawIslandBadge(c, anglerX, anglerY - 22 + bobTag, 'FISHING PIER', '#34d399', false);
+        }
+      }
+
+      if (!f.active) return;
+
+      // Update Fishing State Machine
+      if (f.phase === 'idle') {
+        // Prompt is now cleanly rendered in the bottom flex-column Fishing Action HUD
+      } else if (f.phase === 'casting') {
+        f.castProgress += dt * 2.6;
+        const t = Math.min(1, f.castProgress);
+        f.bobberX = rodTipX + (f.targetX - rodTipX) * t;
+        f.bobberY = rodTipY + (f.targetY - rodTipY) * t - Math.sin(t * Math.PI) * 34;
+        drawFishingLine(c, rodTipX, rodTipY, f.bobberX, f.bobberY, 8);
+        drawBobber(c, f.bobberX, f.bobberY, false);
+        if (t >= 1) {
+          f.phase = 'waiting';
+          f.waitTimer = 2.0 + Math.random() * 2.4;
+          f.nibbleTimer = 0.9 + Math.random() * 1.0;
+          e.ripples.push({ x: f.bobberX, y: f.bobberY, r: 4, alpha: 0.9 });
+          SFX.splash();
+        }
+      } else if (f.phase === 'waiting') {
+        f.waitTimer -= dt;
+        f.nibbleTimer -= dt;
+        const floatY = f.bobberY + Math.sin(state.time * 4) * 1.5;
+        drawFishingLine(c, rodTipX, rodTipY, f.bobberX, floatY, 10);
+        drawBobber(c, f.bobberX, floatY, false);
+
+        if (f.nibbleTimer <= 0 && f.waitTimer > 0.5) {
+          f.nibbleTimer = 1.0 + Math.random() * 1.1;
+          e.ripples.push({ x: f.bobberX, y: f.bobberY, r: 3, alpha: 0.75 });
+          SFX.nibble();
+        }
+        if (f.waitTimer <= 0) {
+          f.phase = 'bite';
+          f.biteTimer = 1.8;
+          e.ripples.push({ x: f.bobberX, y: f.bobberY, r: 6, alpha: 1.0 });
+          for (let i = 0; i < 8; i++) {
+            e.sparks.push({ x: f.bobberX, y: f.bobberY, vx: (Math.random() - 0.5) * 45, vy: -20 - Math.random() * 25, life: 0.45, color: '#bae6fd' });
+          }
+          SFX.bite();
+        }
+      } else if (f.phase === 'bite') {
+        f.biteTimer -= dt;
+        const plungeY = f.bobberY + 4 + Math.sin(state.time * 28) * 1.5;
+        drawFishingLine(c, rodTipX, rodTipY, f.bobberX, plungeY, 3);
+        drawBobber(c, f.bobberX, plungeY, true);
+
+        // Animated '!' Bite Alert
+        const bounce = Math.abs(Math.sin(state.time * 12)) * 5;
+        pxRect(c, f.bobberX - 5, f.bobberY - 26 - bounce, 10, 14, '#090e1a');
+        pxRect(c, f.bobberX - 4, f.bobberY - 25 - bounce, 8, 12, '#ef4444');
+        pxRect(c, f.bobberX - 1, f.bobberY - 23 - bounce, 2, 5, '#fef08a');
+        pxRect(c, f.bobberX - 1, f.bobberY - 16 - bounce, 2, 2, '#fef08a');
+
+        if (f.biteTimer <= 0) {
+          f.phase = 'idle';
+          SFX.escape();
+          showToast('GOT AWAY! TOO SLOW');
+        }
+      } else if (f.phase === 'reeling') {
+        // Move cursor back and forth
+        f.reelPos += f.reelDir * f.reelSpeed * dt;
+        if (f.reelPos >= 1) { f.reelPos = 1; f.reelDir = -1; }
+        if (f.reelPos <= 0) { f.reelPos = 0; f.reelDir = 1; }
+
+        const tugX = f.bobberX + Math.sin(state.time * 22) * 3;
+        drawFishingLine(c, rodTipX, rodTipY, tugX, f.bobberY + 2, 2);
+        drawBobber(c, tugX, f.bobberY + 2, true);
+      } else if (f.phase === 'caught') {
+        f.catchArc += dt * 1.9;
+        const t = Math.min(1, f.catchArc);
+        const fx = f.bobberX + (anglerX - f.bobberX) * t;
+        const fy = f.bobberY + (anglerY - 12 - f.bobberY) * t - Math.sin(t * Math.PI) * 56;
+        if (f.currentFish) {
+          drawFishSprite(c, f.currentFish.id, fx, fy, 1.0);
+        }
+        if (t >= 1) {
+          f.phase = 'idle';
+        }
+      }
+
+      // Sync the DOM-based Fishing Action HUD with current fishing phase & reel bar
+      syncFishingActionHUD();
+    }
+
+    function drawFishingLine(c, x1, y1, x2, y2, sag = 8) {
+      c.save();
+      c.strokeStyle = 'rgba(226, 232, 240, 0.9)';
+      c.lineWidth = 2;
+      const mx = (x1 + x2) / 2;
+      const my = (y1 + y2) / 2 + sag;
+      c.beginPath();
+      c.moveTo(Math.round(x1), Math.round(y1));
+      c.quadraticCurveTo(Math.round(mx), Math.round(my), Math.round(x2), Math.round(y2));
+      c.stroke();
+      c.restore();
+    }
+
+    function drawBobber(c, x, y, biting = false) {
+      const bx = Math.round(x);
+      const by = Math.round(y);
+      if (biting) {
+        pxGlow(c, bx, by, 7, '#f87171', 0.42);
+      }
+      // Subtle water surface ring
+      pxRect(c, bx - 4, by + 2, 8, 1, '#bae6fd');
+      // Crisp 64-bit pixel outline
+      pxRect(c, bx - 3, by - 4, 6, 7, '#090e1a');
+      // Red top & white bottom halves
+      pxRect(c, bx - 2, by - 3, 4, 3, '#ef4444');
+      pxRect(c, bx - 2, by, 4, 2, '#f8fafc');
+      // Specular pixel highlight
+      pxRect(c, bx - 1, by - 2, 1, 1, '#fecaca');
+    }
+
+    function syncFishingActionHUD() {
+      const f = state.env.emerald.fishing;
+      const hud = document.getElementById('fishingActionHud');
+      if (!hud) return;
+
+      if (state.currentView !== 'emerald' || !f.active) {
+        hud.classList.add('hidden');
+        return;
+      }
+
+      hud.classList.remove('hidden');
+      const promptEl = document.getElementById('fishingPromptText');
+      const barWrap = document.getElementById('fishingReelBarWrap');
+      const pipsEl = document.getElementById('fishingHitPips');
+
+      if (f.phase === 'idle') {
+        promptEl.textContent = 'CLICK WATER OR SPACE TO CAST';
+        promptEl.className = 'font-pixel-title text-[10px] sm:text-[11px] text-emerald-300 tracking-wide text-center flex-1';
+        barWrap.classList.add('hidden');
+        pipsEl.classList.add('hidden');
+      } else if (f.phase === 'casting') {
+        promptEl.textContent = 'CASTING LINE...';
+        promptEl.className = 'font-pixel-title text-[10px] sm:text-[11px] text-sky-300 tracking-wide text-center flex-1';
+        barWrap.classList.add('hidden');
+        pipsEl.classList.add('hidden');
+      } else if (f.phase === 'waiting') {
+        promptEl.textContent = 'WAITING FOR A BITE...';
+        promptEl.className = 'font-pixel-title text-[10px] sm:text-[11px] text-sky-200 tracking-wide text-center flex-1';
+        barWrap.classList.add('hidden');
+        pipsEl.classList.add('hidden');
+      } else if (f.phase === 'bite') {
+        promptEl.textContent = 'BITE! PRESS SPACE OR CLICK!';
+        promptEl.className = 'font-pixel-title text-[10px] sm:text-[11px] text-yellow-300 tracking-wide text-center flex-1';
+        barWrap.classList.add('hidden');
+        pipsEl.classList.add('hidden');
+      } else if (f.phase === 'reeling') {
+        promptEl.textContent = 'REEL IT IN! HIT THE GREEN ZONE!';
+        promptEl.className = 'font-pixel-title text-[10px] sm:text-[11px] text-emerald-300 tracking-wide text-left flex-1';
+        barWrap.classList.remove('hidden');
+        pipsEl.classList.remove('hidden');
+
+        // Update sweet-spot zone & bouncing cursor
+        const zoneEl = document.getElementById('fishingReelZone');
+        const cursorEl = document.getElementById('fishingReelCursor');
+        zoneEl.style.left = `${(f.zoneStart * 100).toFixed(2)}%`;
+        zoneEl.style.width = `${(f.zoneWidth * 100).toFixed(2)}%`;
+        cursorEl.style.left = `${(f.reelPos * 100).toFixed(2)}%`;
+
+        // Render hit pips
+        let pipsHtml = '';
+        for (let i = 0; i < f.hitsNeeded; i++) {
+          const filled = i < f.hitsDone;
+          pipsHtml += `<span class="inline-block w-2.5 h-2.5 border border-[#090e1a] ${filled ? 'bg-emerald-400 shadow-[0_0_6px_#34d399]' : 'bg-slate-700'}"></span>`;
+        }
+        if (pipsEl.innerHTML !== pipsHtml) pipsEl.innerHTML = pipsHtml;
+      } else if (f.phase === 'caught') {
+        promptEl.textContent = 'CATCH LANDED!';
+        promptEl.className = 'font-pixel-title text-[10px] sm:text-[11px] text-yellow-300 tracking-wide text-center flex-1';
+        barWrap.classList.add('hidden');
+        pipsEl.classList.add('hidden');
+      }
+    }
+
+    function triggerFishingAction(clickX = null, clickY = null) {
+      const e = state.env.emerald;
+      const f = e.fishing;
+      const catchCard = document.getElementById('catchCard');
+      if (!catchCard.classList.contains('hidden')) {
+        catchCard.classList.add('hidden');
+        return;
+      }
+      if (!f.active) return;
+
+      if (f.phase === 'idle') {
+        f.targetX = clickX !== null ? Math.max(40, Math.min(LOGICAL_W - 40, clickX)) : (240 + Math.random() * 160);
+        f.targetY = clickY !== null ? Math.max(276, Math.min(342, clickY)) : (288 + Math.random() * 44);
+        f.castProgress = 0;
+        f.phase = 'casting';
+        SFX.cast();
+      } else if (f.phase === 'waiting') {
+        f.phase = 'idle';
+        showToast('REELED IN EARLY');
+      } else if (f.phase === 'bite') {
+        const fish = pickRandomFish();
+        f.currentFish = fish;
+        f.hitsNeeded = fish.hits;
+        f.hitsDone = 0;
+        f.reelPos = 0.05;
+        f.reelDir = 1;
+        f.reelSpeed = fish.rarity === 'Legendary' ? 1.55 : (fish.rarity === 'Rare' ? 1.35 : 1.05);
+        f.zoneWidth = fish.rarity === 'Legendary' ? 0.22 : (fish.rarity === 'Rare' ? 0.25 : 0.30);
+        f.zoneStart = 0.22 + Math.random() * (0.56 - f.zoneWidth);
+        f.phase = 'reeling';
+        SFX.hit();
+      } else if (f.phase === 'reeling') {
+        const inZone = f.reelPos >= f.zoneStart && f.reelPos <= (f.zoneStart + f.zoneWidth);
+        if (inZone) {
+          f.hitsDone++;
+          if (f.hitsDone >= f.hitsNeeded) {
+            completeFishCatch();
+          } else {
+            // Second hit for Rare/Legendary
+            f.zoneStart = 0.18 + Math.random() * (0.64 - f.zoneWidth);
+            f.reelSpeed *= 1.12;
+            SFX.hit();
+            showToast('NICE! ONE MORE!');
+          }
+        } else {
+          f.phase = 'idle';
+          SFX.escape();
+          showToast('GOT AWAY!');
+        }
+      }
+    }
+
+    let catchCardTimer = null;
+    function completeFishCatch() {
+      const e = state.env.emerald;
+      const f = e.fishing;
+      const fish = f.currentFish;
+      const sizeCm = Math.round(fish.minCm + Math.random() * (fish.maxCm - fish.minCm));
+
+      f.phase = 'caught';
+      f.catchArc = 0;
+
+      // Update & persist progress
+      f.progress.totalCaught++;
+      if (!f.progress.bestSizes[fish.id] || sizeCm > f.progress.bestSizes[fish.id]) {
+        f.progress.bestSizes[fish.id] = sizeCm;
+      }
+      saveFishingProgress(f.progress);
+      updateFishingHUD();
+
+      // Sparkle celebration
+      for (let i = 0; i < 20; i++) {
+        e.sparks.push({
+          x: f.bobberX,
+          y: f.bobberY,
+          vx: (Math.random() - 0.5) * 90,
+          vy: -30 - Math.random() * 55,
+          life: 0.7 + Math.random() * 0.4,
+          color: i % 2 === 0 ? '#fde047' : '#34d399'
+        });
+      }
+      SFX.catchFanfare(fish.rarity === 'Rare' || fish.rarity === 'Legendary');
+
+      // Populate & Show Catch Card
+      const card = document.getElementById('catchCard');
+      const rStyle = RARITY_STYLES[fish.rarity];
+      const badge = document.getElementById('catchRarityBadge');
+      badge.textContent = fish.rarity.toUpperCase();
+      badge.style.color = rStyle.color;
+      badge.style.backgroundColor = rStyle.bg;
+      badge.style.borderColor = rStyle.border;
+      document.getElementById('catchSizeLabel').textContent = `${sizeCm} CM`;
+      document.getElementById('catchNameLabel').textContent = fish.name.toUpperCase();
+      document.getElementById('catchNoteLabel').textContent = fish.note;
+
+      const sCanvas = document.getElementById('catchSpriteCanvas');
+      const sCtx = sCanvas.getContext('2d');
+      sCtx.imageSmoothingEnabled = false;
+      sCtx.clearRect(0, 0, sCanvas.width, sCanvas.height);
+      drawFishSprite(sCtx, fish.id, 32, 20, 1.5);
+
+      card.classList.remove('hidden');
+      clearTimeout(catchCardTimer);
+      catchCardTimer = setTimeout(() => card.classList.add('hidden'), 3800);
+    }
+
+    function updateFishingHUD() {
+      const f = state.env.emerald.fishing;
+      const discovered = Object.keys(f.progress.bestSizes).length;
+      document.getElementById('fishStatsBadge').innerHTML = `CAUGHT: ${f.progress.totalCaught} &bull; ${discovered}/${FISH_ROSTER.length}`;
+
+      const toggleBtn = document.getElementById('fishToggleBtn');
+      const toggleLabel = document.getElementById('fishToggleLabel');
+      toggleBtn.classList.toggle('active', f.active);
+      toggleBtn.classList.toggle('cta-pulse', !f.active);
+      toggleLabel.textContent = f.active ? 'EXIT FISHING' : 'START FISHING';
+      syncFishingActionHUD();
+      // Update Env Module Content Slot if on Emerald Canopy
+      if (state.currentView === 'emerald') {
+        document.getElementById('contentSlotTitle').textContent = 'FISHING LOG';
+        document.getElementById('contentSlotBadge').textContent = `${discovered}/${FISH_ROSTER.length} FOUND`;
+        const body = document.getElementById('contentSlotBody');
+        body.innerHTML = FISH_ROSTER.map(fish => {
+          const best = f.progress.bestSizes[fish.id];
+          const rCol = RARITY_STYLES[fish.rarity].color;
+          if (best) {
+            return `<div class="flex items-center justify-between py-0.5 border-b border-white/5 last:border-0">
+              <span style="color:${rCol}">${fish.name}</span>
+              <span class="text-slate-300">${best}cm</span>
+            </div>`;
+          }
+          return `<div class="flex items-center justify-between py-0.5 border-b border-white/5 last:border-0 text-slate-500">
+            <span>???</span>
+            <span>--</span>
+          </div>`;
+        }).join('');
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // 4C. ENVIRONMENT 2: NEON CITADEL (CYBER-FANTASY CASTLE CITY)
+    // -------------------------------------------------------------------------
+    function initNeonParticles() {
+      const n = state.env.neon;
+      if (n.rain.length === 0) {
+        for (let i = 0; i < 60; i++) {
+          n.rain.push({
+            x: Math.random() * LOGICAL_W,
+            y: Math.random() * LOGICAL_H,
+            speed: 140 + Math.random() * 110,
+            color: i % 2 === 0 ? '#38bdf8' : '#e879f9'
+          });
+        }
+      }
+    }
+
+    function renderNeonScene(c, dt) {
+      initNeonParticles();
+      const tod = state.timeOfDay;
+      const n = state.env.neon;
+      if (n.parkour.active) {
+        updateNeonParkour(dt);
+        renderNeonParkour(c, dt);
+        return;
+      }
+      const px = state.mouse.smoothX;
+
+      // 1. Cyber-twilight sky
+      const skyPal = {
+        day: ['#1e1b4b', '#312e81', '#4338ca', '#6366f1', '#a5b4fc'],
+        sunset: ['#1e0a3c', '#581c87', '#9d174d', '#db2777', '#fb923c'],
+        night: ['#030712', '#090d24', '#13163b', '#1e1b4b', '#312e81']
+      }[tod];
+      drawDitherSky(c, 0, 260, skyPal);
+      drawStars(c, tod === 'day' ? 0.25 : 0.85);
+
+      // 2. Interactive Vertical Light Beacon
+      if (n.beaconAlpha > 0.01) {
+        n.beaconAlpha = Math.max(0, n.beaconAlpha - dt * 0.7);
+        c.save();
+        c.globalAlpha = n.beaconAlpha * 0.45;
+        pxRect(c, 294 - px * 8, 0, 52, 260, '#e879f9');
+        c.globalAlpha = n.beaconAlpha * 0.75;
+        pxRect(c, 310 - px * 8, 0, 20, 260, '#f0abfc');
+        c.restore();
+      }
+      if (n.signPulse > 0) n.signPulse = Math.max(0, n.signPulse - dt * 1.4);
+
+      // 3. Far Cyberpunk Skyline (Parallax 1)
+      const p1 = -px * 7;
+      const bgTowers = [
+        [20, 110, 44], [76, 85, 52], [148, 120, 40], [450, 95, 54], [520, 75, 48], [580, 115, 48]
+      ];
+      for (const [tx, ty, tw] of bgTowers) {
+        pxRect(c, tx + p1, ty, tw, 260 - ty, '#0f172a');
+        pxRect(c, tx + p1 + 2, ty + 2, tw - 4, 2, '#38bdf8');
+        // Grid windows
+        for (let wy = ty + 10; wy < 220; wy += 10) {
+          for (let wx = tx + 6; wx < tx + tw - 8; wx += 8) {
+            if ((wx + wy) % 3 !== 0) {
+              pxRect(c, wx + p1, wy, 4, 5, (wx + wy) % 5 === 0 ? '#e879f9' : '#38bdf8');
+            }
+          }
+        }
+      }
+
+      // 4. Central Cyber-Fantasy Castle (Parallax 2)
+      const p2 = -px * 12;
+      const cx = 320 + p2;
+      pxRect(c, cx - 78, 122, 156, 150, '#1e1b4b');
+      pxRect(c, cx - 64, 92, 34, 60, '#312e81');
+      pxRect(c, cx + 30, 96, 34, 56, '#312e81');
+      pxRect(c, cx - 26, 66, 52, 84, '#3730a3');
+
+      // Purple castle spires
+      const spires = [[-47, 92], [47, 96], [0, 66]];
+      for (const [sx, sy] of spires) {
+        pxRect(c, cx + sx - 16, sy - 10, 32, 10, '#7e22ce');
+        pxRect(c, cx + sx - 10, sy - 24, 20, 14, '#9333ea');
+        pxRect(c, cx + sx - 4, sy - 38, 8, 14, '#c084fc');
+        pxRect(c, cx + sx - 1, sy - 46, 2, 8, '#f0abfc');
+      }
+
+      // Animated Neon Billboards
+      const pulseBoost = n.signPulse > 0 ? '#ffffff' : null;
+      const flicker = Math.sin(state.time * 6) > -0.6;
+      // Left cyan billboard
+      pxRect(c, cx - 72, 146, 36, 18, '#082f49');
+      pxRect(c, cx - 70, 148, 32, 14, pulseBoost || '#22d3ee');
+      pxRect(c, cx - 66, 152, 24, 3, '#082f49');
+      // Right magenta billboard
+      pxRect(c, cx + 36, 142, 36, 20, '#4a044e');
+      if (flicker || pulseBoost) {
+        pxRect(c, cx + 38, 144, 32, 16, pulseBoost || '#e879f9');
+        pxRect(c, cx + 42, 149, 24, 4, '#4a044e');
+      }
+      // Center arched neon gate
+      pxRect(c, cx - 16, 184, 32, 42, '#090d24');
+      pxRect(c, cx - 18, 182, 36, 3, '#38bdf8');
+      pxGlow(c, cx, 160, 48, '#e879f9', 0.14 + n.signPulse * 0.2);
+
+      // 5. Elevated Monorail Viaduct & Glowing Train (Interactive!)
+      const railY = 236;
+      pxRect(c, 0, railY, LOGICAL_W, 12, '#1e293b');
+      pxRect(c, 0, railY, LOGICAL_W, 2, '#38bdf8');
+      for (let rx = 20; rx < LOGICAL_W; rx += 64) {
+        pxRect(c, rx + p2 * 0.5, railY + 12, 12, 40, '#0f172a');
+      }
+
+      // Update & draw moving glowing monorail train
+      if (n.trainBoost > 0) n.trainBoost = Math.max(0, n.trainBoost - dt * 220);
+      const speed = 95 + n.trainBoost;
+      n.trainX += speed * dt;
+      if (n.trainX > LOGICAL_W + 140) n.trainX = -140;
+
+      const tx = Math.round(n.trainX);
+      // Speed trail when boosted
+      if (n.trainBoost > 20) {
+        c.save();
+        c.globalAlpha = 0.45;
+        pxRect(c, tx - 56, railY - 10, 56, 8, '#38bdf8');
+        c.restore();
+      }
+      pxRect(c, tx, railY - 12, 92, 11, '#f8fafc');
+      pxRect(c, tx + 2, railY - 10, 88, 5, '#0f172a');
+      // Glowing train windows
+      for (let w = 6; w < 82; w += 12) {
+        pxRect(c, tx + w, railY - 9, 8, 3, '#38bdf8');
+      }
+      pxRect(c, tx + 88, railY - 7, 4, 4, '#f472b6'); // headlight
+      pxGlow(c, tx + 92, railY - 6, 12, '#f472b6', 0.35);
+
+      // 6. Reflective Cyber Canal / Street below
+      pxRect(c, 0, 272, LOGICAL_W, 88, '#090d24');
+      for (let i = 0; i < 24; i++) {
+        const ry = 278 + (i * 11) % 76;
+        const rx = (i * 67 + Math.sin(state.time * 2 + i) * 6) % LOGICAL_W;
+        pxRect(c, rx, ry, 18 + (i % 3) * 10, 2, i % 2 === 0 ? '#38bdf8' : '#e879f9');
+      }
+
+      // 6B. OBVIOUS IN-WORLD MINI-GAME ENTRY: Neon Parkour Launchpad & 45° Wall Spring Plaza
+      drawNeonParkourPlaza(c, 224 + p2, 310, n.hoveredParkour);
+
+      // 7. Neon Rain & Sparks
+      const rainCount = Math.floor(n.rain.length * getDensityMult());
+      c.save();
+      c.globalAlpha = 0.5;
+      for (let i = 0; i < Math.min(rainCount, n.rain.length); i++) {
+        const rn = n.rain[i];
+        rn.y += rn.speed * dt;
+        rn.x -= 18 * dt;
+        if (rn.y > LOGICAL_H) { rn.y = -10; rn.x = Math.random() * (LOGICAL_W + 40); }
+        pxRect(c, rn.x, rn.y, 2, 8, rn.color);
+      }
+      c.restore();
+    }
+
+    // Diegetic 16-bit Parkour Start Terminal in Neon Citadel Plaza
+    function drawNeonParkourPlaza(c, x, y, isHover) {
+      const w = 192;
+      const bounce = Math.abs(Math.sin(state.time * 5.2)) * 4;
+      const chevLift = (state.time * 24) % 16;
+
+      // Hover glow aura around entire parkour deck
+      if (isHover) {
+        pxGlow(c, x + w / 2, y - 16, 78, '#e879f9', 0.24);
+      }
+
+      // Heavy Cyber Plaza Deck Platform
+      pxRect(c, x - 4, y + 4, w + 8, 16, '#090e1a');
+      pxRect(c, x, y, w, 16, '#1e1b4b');
+      pxRect(c, x, y, w, 4, isHover ? '#fde047' : '#e879f9');
+      pxRect(c, x + 6, y + 6, w - 12, 4, '#38bdf8');
+      // Support pylons into neon canal
+      pxRect(c, x + 12, y + 16, 12, 22, '#0f172a');
+      pxRect(c, x + w - 24, y + 16, 12, 22, '#0f172a');
+
+      // Left Side: Animated 16-bit Cyber-Runner Ready to Jump!
+      const rx = Math.round(x + 26);
+      const ry = Math.round(y - 22 - (isHover ? bounce * 1.4 : bounce * 0.5));
+      pxRect(c, rx - 8, ry + 6, 8, 4, '#e879f9'); // fluttering cyber scarf
+      pxRect(c, rx - 12, ry + 8, 6, 2, '#f0abfc');
+      pxRect(c, rx + 2, ry + 16, 4, 6, '#0f172a');
+      pxRect(c, rx + 8, ry + 16, 4, 6, '#1e293b');
+      pxRect(c, rx, ry + 6, 14, 10, '#312e81');
+      pxRect(c, rx + 2, ry + 8, 10, 6, '#38bdf8');
+      pxRect(c, rx + 2, ry, 10, 6, '#e2e8f0');
+      pxRect(c, rx + 6, ry + 2, 6, 2, '#22d3ee'); // neon visor
+
+      // Center-Left: Glowing Yellow Vertical Floor Spring Pad
+      const spX = Math.round(x + 70);
+      const spY = Math.round(y - 10);
+      pxGlow(c, spX + 16, spY + 4, 18, '#facc15', isHover ? 0.42 : 0.25);
+      pxRect(c, spX + 2, spY + 6, 28, 4, '#475569');
+      pxRect(c, spX + 8, spY + 2, 16, 4, '#94a3b8');
+      pxRect(c, spX, spY - (isHover ? 2 : 0), 32, 4, '#facc15');
+      pxRect(c, spX + 4, spY - (isHover ? 2 : 0), 24, 2, '#fef08a');
+
+      // Rising neon jump chevrons above floor spring
+      const cy1 = Math.round(spY - 12 - chevLift);
+      pxRect(c, spX + 14, cy1, 4, 2, '#22d3ee');
+      pxRect(c, spX + 10, cy1 + 2, 4, 2, '#22d3ee');
+      pxRect(c, spX + 18, cy1 + 2, 4, 2, '#22d3ee');
+
+      // Animated Dotted Holographic Jump Arc from Floor Spring -> 45° Wall Spring
+      for (let i = 0; i < 6; i++) {
+        const t = ((i / 6) + (state.time * 0.55) % 1) % 1;
+        const arcX = spX + 16 + t * 66;
+        const arcY = (spY - 4) - Math.sin(t * Math.PI) * 34 - t * 22;
+        pxRect(c, arcX, arcY, 2, 2, i % 2 === 0 ? '#22d3ee' : '#f0abfc');
+      }
+
+      // Right Side: Neon Cyber-Pillar with 45° Angled Wall Spring Preview!
+      const pilX = Math.round(x + 154);
+      pxRect(c, pilX, y - 56, 24, 56, '#0f172a');
+      pxRect(c, pilX + 2, y - 54, 20, 54, '#1e1b4b');
+      pxRect(c, pilX, y - 56, 2, 56, '#38bdf8');
+      pxRect(c, pilX + 22, y - 56, 2, 56, '#e879f9');
+      // Pillar beacon cap
+      pxRect(c, pilX + 6, y - 62, 12, 6, '#e879f9');
+      pxGlow(c, pilX + 12, y - 60, 12, '#e879f9', 0.32);
+
+      // 45° Angled Wall Spring mounted on left face of pillar
+      const wsX = pilX - 8;
+      const wsY = y - 34;
+      pxGlow(c, wsX, wsY, 16, '#e879f9', isHover ? 0.45 : 0.25);
+      c.save();
+      c.translate(Math.round(wsX), Math.round(wsY));
+      c.rotate(-Math.PI / 4);
+      pxRect(c, -10, 4, 20, 4, '#334155');
+      pxRect(c, -6, -2, 12, 6, '#38bdf8');
+      pxRect(c, -12, -6, 24, 4, '#e879f9');
+      pxRect(c, -8, -6, 16, 2, '#f0abfc');
+      c.restore();
+
+      // Always-visible bobbing 16-bit Holographic Callout Badge
+      const badgeBob = Math.round(Math.sin(state.time * 4) * 3);
+      drawIslandBadge(
+        c,
+        x + w / 2,
+        y - 52 + badgeBob,
+        isHover ? 'CLICK TO PLAY!' : 'PARKOUR START',
+        '#e879f9',
+        isHover
+      );
+    }
+
+    // -------------------------------------------------------------------------
+    // 4C-2. NEON CITADEL VERTICAL PARKOUR MINI-GAME (WASD + ANGLED WALL SPRINGS)
+    // -------------------------------------------------------------------------
+    function buildNeonParkourLevel() {
+      const pk = state.env.neon.parkour;
+      pk.won = false;
+      pk.timer = 0;
+      pk.orbsCollected = 0;
+      pk.camY = 0;
+      pk.particles = [];
+      pk.player = {
+        x: 72, y: 292, w: 12, h: 18,
+        vx: 0, vy: 0, facing: 1,
+        onGround: false, onWall: 0,
+        coyote: 0, jumpBuffer: 0,
+        springLock: 0, trail: []
+      };
+
+      // Vertical Cyber-Tower Platforms (Street y=312 -> Summit y=-560)
+      pk.platforms = [
+        // Street base deck & boundary tower walls
+        { x: 0, y: 312, w: 640, h: 48, style: 'street' },
+        { x: 0, y: -680, w: 20, h: 1000, style: 'wall' },
+        { x: 620, y: -680, w: 20, h: 1000, style: 'wall' },
+
+        // Tier 1: Street Rooftops (y: 312 -> 170)
+        { x: 165, y: 262, w: 115, h: 14, style: 'neon' },
+        { x: 335, y: 214, w: 115, h: 14, style: 'neon' },
+        { x: 485, y: 172, w: 135, h: 16, style: 'neon' },
+
+        // Tier 2: Angled Wall-Spring Chimney (y: 172 -> -175)
+        { x: 420, y: 52, w: 145, h: 14, style: 'neon' },
+        // Right chimney wall & center cyber pillar for angled wall-spring ricochets
+        { x: 584, y: -200, w: 36, h: 256, style: 'wall' },
+        { x: 268, y: -156, w: 32, h: 212, style: 'wall' },
+        { x: 300, y: -56, w: 96, h: 14, style: 'neon' },
+        { x: 432, y: -178, w: 148, h: 16, style: 'neon' },
+
+        // Tier 3: Hover-Drone Bridge & Skyscraper Wall Launch (y: -178 -> -425)
+        { x: 240, y: -222, w: 84, h: 12, style: 'moving', baseX: 250, amp: 82, speed: 1.5, phase: 0, vx: 0 },
+        { x: 20, y: -266, w: 152, h: 16, style: 'neon' },
+        { x: 258, y: -420, w: 124, h: 14, style: 'neon' },
+        // Right upper spire wall
+        { x: 568, y: -520, w: 52, h: 130, style: 'wall' },
+
+        // Tier 4: Summit Cyber Castle Deck (y: -556)
+        { x: 214, y: -556, w: 212, h: 18, style: 'summit' }
+      ];
+
+      // Vertical Floor Springs + 45° Angled Wall Springs!
+      pk.springs = [
+        // Floor vertical spring on Tier 1 right rooftop -> launches up to y=52 balcony
+        { x: 536, y: 162, w: 28, h: 10, type: 'up', vx: 0, vy: -475, anim: 0 },
+        // Angled Wall Spring #1 (Right chimney wall, 45° UP-LEFT) -> shoots across to mid-pillar / platform
+        { x: 568, y: -6, w: 16, h: 28, type: 'angleLeft', vx: -305, vy: -385, anim: 0 },
+        // Angled Wall Spring #2 (Mid-left pillar, 45° UP-RIGHT) -> shoots up onto Billboard Deck (y=-178)
+        { x: 300, y: -118, w: 16, h: 28, type: 'angleRight', vx: 305, vy: -395, anim: 0 },
+        // Floor vertical spring on Left Skyscraper Balcony -> shoots up along left wall
+        { x: 64, y: -276, w: 28, h: 10, type: 'up', vx: 0, vy: -445, anim: 0 },
+        // Angled Wall Spring #3 (Far-left neon wall, 45° UP-RIGHT) -> blasts across sky gap to center platform
+        { x: 20, y: -396, w: 16, h: 28, type: 'angleRight', vx: 325, vy: -395, anim: 0 },
+        // Angled Wall Spring #4 (Upper right spire wall, 45° UP-LEFT) -> blasts straight onto the Summit!
+        { x: 552, y: -472, w: 16, h: 28, type: 'angleLeft', vx: -310, vy: -405, anim: 0 }
+      ];
+
+      // Guiding Neon Data Orbs positioned along jump & angled-spring trajectories
+      pk.orbs = [
+        { x: 222, y: 240, got: false },
+        { x: 392, y: 192, got: false },
+        { x: 550, y: 106, got: false },
+        { x: 465, y: -48, got: false },
+        { x: 400, y: -158, got: false },
+        { x: 282, y: -246, got: false },
+        { x: 78, y: -332, got: false },
+        { x: 165, y: -432, got: false },
+        { x: 455, y: -470, got: false },
+        { x: 425, y: -540, got: false }
+      ];
+    }
+
+    function updateNeonParkour(dt) {
+      const pk = state.env.neon.parkour;
+      const p = pk.player;
+      const stepDt = Math.min(dt, 0.032);
+
+      if (!pk.won) pk.timer += stepDt;
+
+      // Update moving hover platforms
+      for (const pl of pk.platforms) {
+        if (pl.style === 'moving') {
+          const prevX = pl.x;
+          pl.x = pl.baseX + Math.sin(state.time * pl.speed + pl.phase) * pl.amp;
+          pl.vx = (pl.x - prevX) / Math.max(0.001, stepDt);
+        }
+      }
+
+      // Decay spring animations
+      for (const sp of pk.springs) {
+        if (sp.anim > 0) sp.anim = Math.max(0, sp.anim - stepDt * 3.5);
+      }
+
+      // Read WASD + Arrow keys
+      const moveLeft = !!(state.keys['KeyA'] || state.keys['ArrowLeft']);
+      const moveRight = !!(state.keys['KeyD'] || state.keys['ArrowRight']);
+      const wantDir = (moveRight ? 1 : 0) - (moveLeft ? 1 : 0);
+
+      if (p.springLock > 0) p.springLock = Math.max(0, p.springLock - stepDt);
+      if (p.coyote > 0) p.coyote = Math.max(0, p.coyote - stepDt);
+      if (p.jumpBuffer > 0) p.jumpBuffer = Math.max(0, p.jumpBuffer - stepDt);
+
+      // Horizontal velocity with crisp air control (respects angled spring launch momentum briefly)
+      const maxSpd = 178;
+      if (p.springLock <= 0) {
+        const accel = p.onGround ? 1450 : 980;
+        if (wantDir !== 0) {
+          p.facing = wantDir;
+          p.vx += wantDir * accel * stepDt;
+          if (Math.abs(p.vx) > maxSpd && Math.sign(p.vx) === wantDir) {
+            p.vx += (wantDir * maxSpd - p.vx) * Math.min(1, stepDt * 8);
+          }
+        } else {
+          const friction = p.onGround ? 1350 : 320;
+          if (Math.abs(p.vx) <= friction * stepDt) p.vx = 0;
+          else p.vx -= Math.sign(p.vx) * friction * stepDt;
+        }
+      } else if (wantDir !== 0) {
+        p.vx += wantDir * 240 * stepDt;
+      }
+
+      // Jump / Wall-Jump execution
+      if (p.jumpBuffer > 0) {
+        if (p.coyote > 0) {
+          p.vy = -318;
+          p.onGround = false;
+          p.coyote = 0;
+          p.jumpBuffer = 0;
+          SFX.jump();
+          spawnParkourSparks(p.x + p.w / 2, p.y + p.h, '#38bdf8', 6);
+        } else if (p.onWall !== 0) {
+          p.vx = -p.onWall * 225;
+          p.vy = -305;
+          p.facing = -p.onWall;
+          p.springLock = 0.12;
+          p.jumpBuffer = 0;
+          SFX.jump();
+          spawnParkourSparks(p.x + (p.onWall > 0 ? p.w : 0), p.y + 8, '#e879f9', 8);
+        }
+      }
+
+      // Gravity & Wall-Slide cap
+      p.vy += 680 * stepDt;
+      if (p.onWall !== 0 && p.vy > 82 && ((p.onWall === -1 && moveLeft) || (p.onWall === 1 && moveRight))) {
+        p.vy = 82;
+        if (Math.random() < 0.35) {
+          pk.particles.push({ x: p.x + (p.onWall > 0 ? p.w : 0), y: p.y + 10, vx: -p.onWall * 18, vy: -15, life: 0.22, color: '#38bdf8' });
+        }
+      }
+      if (p.vy > 560) p.vy = 560;
+
+      // Move X & Resolve horizontal collisions
+      p.x += p.vx * stepDt;
+      p.onWall = 0;
+      for (const pl of pk.platforms) {
+        if (rectsOverlap(p.x, p.y, p.w, p.h, pl.x, pl.y, pl.w, pl.h)) {
+          if (p.vx > 0) { p.x = pl.x - p.w; p.onWall = 1; }
+          else if (p.vx < 0) { p.x = pl.x + pl.w; p.onWall = -1; }
+          p.vx = 0;
+        }
+      }
+
+      // Move Y & Resolve vertical collisions
+      p.y += p.vy * stepDt;
+      p.onGround = false;
+      for (const pl of pk.platforms) {
+        if (rectsOverlap(p.x, p.y, p.w, p.h, pl.x, pl.y, pl.w, pl.h)) {
+          if (p.vy > 0) {
+            p.y = pl.y - p.h;
+            p.vy = 0;
+            p.onGround = true;
+            p.coyote = 0.11;
+            if (pl.style === 'moving') p.x += pl.vx * stepDt;
+          } else if (p.vy < 0) {
+            p.y = pl.y + pl.h;
+            p.vy = 0;
+          }
+        }
+      }
+
+      // Check Spring & Angled Wall Spring Collisions
+      for (const sp of pk.springs) {
+        if (rectsOverlap(p.x - 2, p.y - 2, p.w + 4, p.h + 4, sp.x, sp.y, sp.w, sp.h) && sp.anim < 0.55) {
+          sp.anim = 1.0;
+          p.onGround = false;
+          p.coyote = 0;
+          if (sp.type === 'up') {
+            p.vy = sp.vy;
+            SFX.spring();
+            spawnParkourSparks(sp.x + sp.w / 2, sp.y, '#facc15', 14);
+          } else {
+            // 45° Angled Wall Spring!
+            p.vx = sp.vx;
+            p.vy = sp.vy;
+            p.facing = Math.sign(sp.vx);
+            p.springLock = 0.22;
+            SFX.wallSpring();
+            spawnParkourSparks(sp.x + sp.w / 2, sp.y + sp.h / 2, '#e879f9', 16);
+          }
+        }
+      }
+
+      // Collect Neon Data Orbs
+      for (const orb of pk.orbs) {
+        if (!orb.got && Math.hypot(p.x + p.w / 2 - orb.x, p.y + p.h / 2 - orb.y) < 16) {
+          orb.got = true;
+          pk.orbsCollected++;
+          SFX.orb();
+          spawnParkourSparks(orb.x, orb.y, '#22d3ee', 10);
+        }
+      }
+
+      // Summit Goal Beacon Check (x: 320, y: -584)
+      if (!pk.won && Math.hypot(p.x + p.w / 2 - 320, p.y + p.h / 2 - (-584)) < 26) {
+        pk.won = true;
+        SFX.win();
+        spawnParkourSparks(320, -584, '#facc15', 28);
+        spawnParkourSparks(320, -584, '#e879f9', 24);
+        pk.progress.completions++;
+        if (pk.progress.bestTime === null || pk.timer < pk.progress.bestTime) {
+          pk.progress.bestTime = Number(pk.timer.toFixed(2));
+        }
+        if (pk.orbsCollected > pk.progress.bestOrbs) pk.progress.bestOrbs = pk.orbsCollected;
+        saveParkourProgress(pk.progress);
+        updateNeonHUD();
+        showMinigameResult(
+          'SUMMIT REACHED!',
+          'NEON CITADEL CLEARED',
+          `${pk.timer.toFixed(2)}S`,
+          `ORBS: ${pk.orbsCollected}/${pk.orbs.length} • BEST: ${pk.progress.bestTime.toFixed(2)}S`,
+          '#e879f9'
+        );
+      }
+
+      // Motion afterimage trail when moving fast (spring launches)
+      if (Math.hypot(p.vx, p.vy) > 260) {
+        p.trail.push({ x: p.x, y: p.y, alpha: 0.65 });
+        if (p.trail.length > 8) p.trail.shift();
+      }
+      for (let i = p.trail.length - 1; i >= 0; i--) {
+        p.trail[i].alpha -= stepDt * 3.2;
+        if (p.trail[i].alpha <= 0) p.trail.splice(i, 1);
+      }
+
+      // Update particles
+      for (let i = pk.particles.length - 1; i >= 0; i--) {
+        const pt = pk.particles[i];
+        pt.x += pt.vx * stepDt;
+        pt.y += pt.vy * stepDt;
+        pt.life -= stepDt;
+        if (pt.life <= 0) pk.particles.splice(i, 1);
+      }
+
+      // Smooth vertical camera tracking
+      const targetCamY = Math.max(-700, Math.min(0, p.y - 200));
+      pk.camY += (targetCamY - pk.camY) * Math.min(1, stepDt * 7.5);
+
+      updateNeonHUD();
+    }
+
+    function rectsOverlap(ax, ay, aw, ah, bx, by, bw, bh) {
+      return ax < bx + bw && ax + aw > bx && ay < by + bh && ay + ah > by;
+    }
+
+    function spawnParkourSparks(x, y, color, count = 10) {
+      const pk = state.env.neon.parkour;
+      for (let i = 0; i < count; i++) {
+        const ang = Math.random() * Math.PI * 2;
+        const spd = 40 + Math.random() * 110;
+        pk.particles.push({ x, y, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd, life: 0.25 + Math.random() * 0.35, color });
+      }
+    }
+
+    function renderNeonParkour(c, dt) {
+      const tod = state.timeOfDay;
+      const n = state.env.neon;
+      const pk = n.parkour;
+      const p = pk.player;
+      const camY = Math.round(pk.camY);
+
+      // 1. Cyber Sky Background
+      const skyPal = {
+        day: ['#1e1b4b', '#312e81', '#4338ca', '#6366f1', '#a5b4fc'],
+        sunset: ['#1e0a3c', '#581c87', '#9d174d', '#db2777', '#fb923c'],
+        night: ['#030712', '#090d24', '#13163b', '#1e1b4b', '#312e81']
+      }[tod];
+      drawDitherSky(c, 0, LOGICAL_H, skyPal);
+      drawStars(c, tod === 'day' ? 0.25 : 0.85);
+
+      // Parallax distant cyber-towers (scrolls at 30% camera speed for deep verticality!)
+      const bgOff = Math.round(camY * 0.3);
+      const bgTowers = [[40, -180, 62], [135, -340, 74], [250, -480, 88], [385, -310, 70], [495, -420, 82]];
+      for (const [bx, by, bw] of bgTowers) {
+        const sy = by - bgOff + 240;
+        pxRect(c, bx, sy, bw, 800, 'rgba(15, 23, 42, 0.72)');
+        pxRect(c, bx, sy, bw, 2, '#38bdf8');
+        for (let wy = sy + 14; wy < sy + 460; wy += 16) {
+          if (wy > -20 && wy < LOGICAL_H + 20) {
+            pxRect(c, bx + 8, wy, bw - 16, 3, (wy % 32 === 0) ? 'rgba(232,121,249,0.28)' : 'rgba(56,189,248,0.25)');
+          }
+        }
+      }
+
+      // World-Space Camera Transform
+      c.save();
+      c.translate(0, -camY);
+
+      // Draw Platforms & Cyber Walls
+      for (const pl of pk.platforms) {
+        if (pl.y + pl.h < camY - 30 || pl.y > camY + LOGICAL_H + 30) continue;
+        if (pl.style === 'wall') {
+          pxRect(c, pl.x, pl.y, pl.w, pl.h, '#0f172a');
+          pxRect(c, pl.x + 2, pl.y, pl.w - 4, pl.h, '#1e1b4b');
+          pxRect(c, pl.x, pl.y, 2, pl.h, '#38bdf8');
+          pxRect(c, pl.x + pl.w - 2, pl.y, 2, pl.h, '#e879f9');
+        } else if (pl.style === 'summit') {
+          pxRect(c, pl.x, pl.y, pl.w, pl.h, '#312e81');
+          pxRect(c, pl.x, pl.y, pl.w, 3, '#facc15');
+          pxRect(c, pl.x + 4, pl.y + 6, pl.w - 8, 4, '#e879f9');
+        } else if (pl.style === 'moving') {
+          pxRect(c, pl.x, pl.y, pl.w, pl.h, '#082f49');
+          pxRect(c, pl.x, pl.y, pl.w, 3, '#22d3ee');
+          // Thruster glow under hover platform
+          pxGlow(c, pl.x + 12, pl.y + pl.h + 2, 7, '#38bdf8', 0.45);
+          pxGlow(c, pl.x + pl.w - 12, pl.y + pl.h + 2, 7, '#38bdf8', 0.45);
+        } else {
+          pxRect(c, pl.x, pl.y, pl.w, pl.h, '#1e1b4b');
+          pxRect(c, pl.x, pl.y, pl.w, 3, pl.style === 'street' ? '#38bdf8' : '#e879f9');
+          pxRect(c, pl.x + 2, pl.y + 5, pl.w - 4, 2, 'rgba(56,189,248,0.35)');
+        }
+      }
+
+      // Draw Vertical Floor Springs & 45° Angled Wall Springs
+      for (const sp of pk.springs) {
+        if (sp.y + sp.h < camY - 40 || sp.y > camY + LOGICAL_H + 40) continue;
+        const ext = Math.sin(sp.anim * Math.PI) * 7;
+        if (sp.type === 'up') {
+          pxGlow(c, sp.x + sp.w / 2, sp.y + 4, 16, '#facc15', 0.25 + sp.anim * 0.35);
+          // Metallic base
+          pxRect(c, sp.x + 2, sp.y + 6, sp.w - 4, 4, '#475569');
+          // Spring coil
+          pxRect(c, sp.x + 8, sp.y + 2 - ext, sp.w - 16, 4 + ext, '#94a3b8');
+          // Glowing launch cap
+          pxRect(c, sp.x, sp.y - ext, sp.w, 4, '#facc15');
+          pxRect(c, sp.x + 3, sp.y - ext, sp.w - 6, 2, '#fef08a');
+        } else {
+          // 45° ANGLED WALL SPRING!
+          const isLeft = sp.type === 'angleLeft'; // mounted on right wall, faces UP-LEFT
+          const cx = sp.x + sp.w / 2;
+          const cy = sp.y + sp.h / 2;
+          pxGlow(c, cx, cy, 20, '#e879f9', 0.28 + sp.anim * 0.4);
+
+          c.save();
+          c.translate(Math.round(cx), Math.round(cy));
+          // Rotate 45° upward away from wall
+          c.rotate(isLeft ? -Math.PI / 4 : Math.PI / 4);
+          // Wall mount bracket
+          pxRect(c, -12, 4, 24, 5, '#334155');
+          // Glowing hydraulic spring coil
+          pxRect(c, -6, -3 - ext, 12, 7 + ext, '#38bdf8');
+          // Bright angled bounce bumper pad
+          pxRect(c, -14, -7 - ext, 28, 5, '#e879f9');
+          pxRect(c, -10, -7 - ext, 20, 2, '#f0abfc');
+          // Floating animated direction chevron showing 45° launch vector
+          const chevShift = Math.sin(state.time * 7) * 3;
+          pxRect(c, -2, -16 - chevShift, 4, 2, '#22d3ee');
+          pxRect(c, -4, -14 - chevShift, 2, 2, '#22d3ee');
+          pxRect(c, 2, -14 - chevShift, 2, 2, '#22d3ee');
+          c.restore();
+        }
+      }
+
+      // Draw Neon Data Orbs
+      for (const orb of pk.orbs) {
+        if (orb.got) continue;
+        const oy = orb.y + Math.sin(state.time * 5 + orb.x) * 3;
+        pxGlow(c, orb.x, oy, 10, '#22d3ee', 0.35);
+        pxRect(c, orb.x - 4, oy - 4, 8, 8, '#0891b2');
+        pxRect(c, orb.x - 3, oy - 3, 6, 6, '#22d3ee');
+        pxRect(c, orb.x - 1, oy - 2, 2, 2, '#ffffff');
+      }
+
+      // Draw Summit Victory Portal / Neon Crown Beacon
+      const goalY = -584 + Math.sin(state.time * 4) * 3;
+      pxGlow(c, 320, goalY, 32, '#facc15', 0.35);
+      pxCircle(c, 320, goalY, 14, '#e879f9');
+      pxCircle(c, 320, goalY, 9, '#fef08a');
+      pxCircle(c, 320, goalY, 5, '#ffffff');
+      drawIslandBadge(c, 320, goalY - 24, 'SUMMIT', '#facc15');
+
+      // Draw Cyber-Runner Afterimage Trail
+      for (const tr of p.trail) {
+        c.save();
+        c.globalAlpha = tr.alpha * 0.55;
+        pxRect(c, tr.x, tr.y, p.w, p.h, '#22d3ee');
+        c.restore();
+      }
+
+      // Draw 64-Bit Pixel Cyber-Runner Character
+      const pxPos = Math.round(p.x);
+      const pyPos = Math.round(p.y);
+      const runBob = (p.onGround && Math.abs(p.vx) > 20) ? (Math.sin(state.time * 22) > 0 ? 1 : 0) : 0;
+      // Glowing magenta cyber-scarf fluttering behind
+      pxRect(c, pxPos + (p.facing > 0 ? -6 : p.w), pyPos + 6 + runBob, 6, 3, '#e879f9');
+      pxRect(c, pxPos + (p.facing > 0 ? -9 : p.w + 4), pyPos + 7 - runBob, 4, 2, '#f0abfc');
+      // Legs
+      const legStride = (p.onGround && Math.abs(p.vx) > 20) ? Math.round(Math.sin(state.time * 22) * 2) : 0;
+      pxRect(c, pxPos + 2 + legStride, pyPos + 13, 3, 5, '#0f172a');
+      pxRect(c, pxPos + 7 - legStride, pyPos + 13, 3, 5, '#1e293b');
+      // Cyber Jacket Torso
+      pxRect(c, pxPos + 1, pyPos + 6 + runBob, 10, 8, '#312e81');
+      pxRect(c, pxPos + 2, pyPos + 7 + runBob, 8, 5, '#38bdf8');
+      // Helmet & Glowing Neon Visor
+      pxRect(c, pxPos + 2, pyPos + runBob, 8, 6, '#e2e8f0');
+      pxRect(c, pxPos + (p.facing > 0 ? 5 : 2), pyPos + 2 + runBob, 5, 2, '#22d3ee');
+
+      // Draw Parkour Particles
+      for (const pt of pk.particles) {
+        pxRect(c, pt.x, pt.y, 2, 2, pt.color);
+      }
+
+      c.restore();
+
+      // Overlay Neon Rain
+      const rainCount = Math.floor(n.rain.length * getDensityMult() * 0.7);
+      c.save();
+      c.globalAlpha = 0.35;
+      for (let i = 0; i < Math.min(rainCount, n.rain.length); i++) {
+        const rn = n.rain[i];
+        rn.y += rn.speed * dt;
+        rn.x -= 18 * dt;
+        if (rn.y > LOGICAL_H) { rn.y = -10; rn.x = Math.random() * (LOGICAL_W + 40); }
+        pxRect(c, rn.x, rn.y, 1, 7, rn.color);
+      }
+      c.restore();
+    }
+
+    function updateNeonHUD() {
+      const pk = state.env.neon.parkour;
+      const pct = Math.max(0, Math.min(100, Math.round(((292 - pk.player.y) / (292 - (-574))) * 100)));
+      const statsEl = document.getElementById('parkourStatsBadge');
+      if (statsEl) {
+        statsEl.innerHTML = pk.active
+          ? `HEIGHT: ${pct}% &bull; ${pk.timer.toFixed(1)}S &bull; ORBS ${pk.orbsCollected}/${pk.orbs.length}`
+          : (pk.progress.bestTime ? `BEST: ${pk.progress.bestTime.toFixed(2)}S` : `READY TO CLIMB`);
+      }
+      const btn = document.getElementById('parkourToggleBtn');
+      const lbl = document.getElementById('parkourToggleLabel');
+      if (btn && lbl) {
+        btn.classList.toggle('active', pk.active);
+        btn.classList.toggle('cta-pulse', !pk.active);
+        lbl.textContent = pk.active ? 'EXIT PARKOUR' : 'START PARKOUR';
+      }
+      const hud = document.getElementById('parkourActionHud');
+      if (hud) hud.classList.toggle('hidden', !(state.currentView === 'neon' && pk.active));
+
+      if (state.currentView === 'neon') {
+        document.getElementById('contentSlotTitle').textContent = 'PARKOUR STATS';
+        document.getElementById('contentSlotBadge').textContent = pk.progress.completions > 0 ? `${pk.progress.completions} CLEARS` : 'CLIMB';
+        document.getElementById('contentSlotBody').innerHTML = `
+          <div class="flex justify-between py-0.5 border-b border-white/5"><span>BEST TIME</span><span class="text-fuchsia-300">${pk.progress.bestTime ? pk.progress.bestTime.toFixed(2) + 's' : '--'}</span></div>
+          <div class="flex justify-between py-0.5 border-b border-white/5"><span>BEST ORBS</span><span class="text-cyan-300">${pk.progress.bestOrbs}/10</span></div>
+          <div class="text-xs text-slate-400 mt-1">Chain 45° wall springs &amp; wall-jumps to reach the Neon Spire Summit!</div>
+        `;
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // 4D. ENVIRONMENT 3: FROSTSPIRE PEAK (CRYSTAL ICE FORTRESS)
+    // -------------------------------------------------------------------------
+    function initFrostParticles() {
+      const f = state.env.frost;
+      if (f.snow.length === 0) {
+        for (let i = 0; i < 85; i++) {
+          f.snow.push({
+            x: Math.random() * LOGICAL_W,
+            y: Math.random() * LOGICAL_H,
+            size: i % 5 === 0 ? 2 : 1,
+            vy: 14 + Math.random() * 24,
+            vx: -6 + Math.random() * 12,
+            phase: Math.random() * 6.28
+          });
+        }
+      }
+    }
+
+    function renderFrostScene(c, dt) {
+      initFrostParticles();
+      const tod = state.timeOfDay;
+      const f = state.env.frost;
+      if (f.snowball.active) {
+        updateFrostSnowball(dt);
+        renderFrostSnowball(c, dt);
+        return;
+      }
+      const px = state.mouse.smoothX;
+
+      // 1. Arctic Sky
+      const skyPal = {
+        day: ['#0369a1', '#0284c7', '#38bdf8', '#7dd3fc', '#e0f2fe'],
+        sunset: ['#1e1b4b', '#6d28d9', '#be185d', '#f472b6', '#fbcfe8'],
+        night: ['#020617', '#081229', '#0c2142', '#0f3057', '#164e63']
+      }[tod];
+      drawDitherSky(c, 0, 235, skyPal);
+      drawStars(c, tod === 'day' ? 0.15 : 0.95);
+
+      // 2. Shimmering Animated Aurora Borealis
+      if (f.auroraSurge > 0) f.auroraSurge = Math.max(0, f.auroraSurge - dt * 0.8);
+      c.save();
+      const auroraAlpha = (tod === 'day' ? 0.22 : 0.48) + f.auroraSurge * 0.35;
+      for (let x = 0; x < LOGICAL_W; x += 4) {
+        const wave1 = Math.sin(x * 0.015 + state.time * 1.1) * 18;
+        const wave2 = Math.cos(x * 0.025 - state.time * 0.7) * 10;
+        const ay = 42 + wave1 + wave2;
+        const h = 36 + Math.sin(x * 0.03 + state.time * 1.6) * 14;
+        c.globalAlpha = auroraAlpha * 0.65;
+        pxRect(c, x, ay, 4, h, '#2dd4bf');
+        c.globalAlpha = auroraAlpha * 0.45;
+        pxRect(c, x, ay - 12, 4, h * 0.6, '#818cf8');
+        if (f.auroraSurge > 0.1) {
+          c.globalAlpha = f.auroraSurge * 0.5;
+          pxRect(c, x, ay - 18, 4, h * 0.5, '#e879f9');
+        }
+      }
+      c.restore();
+
+      // 3. Distant Snowy Mountain Crags (Parallax 1)
+      const p1 = -px * 6;
+      const peaks = [[60, 120, 140], [210, 95, 160], [430, 100, 170], [580, 125, 130]];
+      for (const [mx, my, mw] of peaks) {
+        c.fillStyle = tod === 'night' ? '#1e3a5f' : '#7dd3fc';
+        c.beginPath();
+        c.moveTo(mx + p1, my);
+        c.lineTo(mx + p1 + mw / 2, 250);
+        c.lineTo(mx + p1 - mw / 2, 250);
+        c.closePath();
+        c.fill();
+        // Snow highlight facet
+        c.fillStyle = tod === 'night' ? '#38bdf8' : '#e0f2fe';
+        c.beginPath();
+        c.moveTo(mx + p1, my);
+        c.lineTo(mx + p1 + 8, 250);
+        c.lineTo(mx + p1 - mw / 2, 250);
+        c.closePath();
+        c.fill();
+      }
+
+      // 4. Grand Crystal Ice Fortress (Parallax 2)
+      const p2 = -px * 11;
+      const cx = 320 + p2;
+      // Base citadel
+      pxRect(c, cx - 64, 152, 128, 92, '#0284c7');
+      pxRect(c, cx - 64, 152, 58, 92, '#38bdf8');
+      // Faceted ice spires
+      const iceSpires = [
+        [-48, 108, 20, 62], [-20, 86, 22, 84], [0, 56, 28, 114], [24, 92, 22, 78], [48, 114, 18, 56]
+      ];
+      for (const [sx, sy, sw, sh] of iceSpires) {
+        pxRect(c, cx + sx - sw / 2, sy, sw, sh, '#38bdf8');
+        pxRect(c, cx + sx - sw / 2, sy, sw / 2, sh, '#bae6fd');
+        // Pointed crystal tip
+        pxRect(c, cx + sx - sw / 4, sy - 10, sw / 2, 10, '#e0f2fe');
+        pxRect(c, cx + sx - 2, sy - 18, 4, 8, '#ffffff');
+      }
+
+      // 5. Snowy Foreground Crags & Interactive Glacial Crystals
+      pxRect(c, 0, 240, LOGICAL_W, 120, tod === 'night' ? '#0c4a6e' : '#bae6fd');
+      pxRect(c, 0, 246, LOGICAL_W, 114, tod === 'night' ? '#082f49' : '#e0f2fe');
+
+      // Framing Clickable Crystal Clusters (Left & Right)
+      const clusters = [
+        { x: 96 + p2, y: 278, s: 1.0 },
+        { x: 544 + p2, y: 276, s: 1.0 }
+      ];
+      for (const cl of clusters) {
+        drawIceCrystalCluster(c, cl.x, cl.y, cl.s);
+      }
+
+      // Cheeky Background Snowman Target peeking near the snowdrifts
+      drawFrostPreviewSnowman(c, 182 + p2, 256);
+
+      // 5B. OBVIOUS IN-WORLD MINI-GAME ENTRY: Wooden Snowball Bar + Pile of Snowballs
+      drawFrostSnowballBar(c, 240 + p2, 266, f.hoveredBar, tod);
+
+      // 6. Interactive Crystal Light Waves
+      for (let i = f.crystalWaves.length - 1; i >= 0; i--) {
+        const w = f.crystalWaves[i];
+        w.r += dt * 115;
+        w.alpha -= dt * 0.9;
+        if (w.alpha <= 0) { f.crystalWaves.splice(i, 1); continue; }
+        c.save();
+        c.strokeStyle = w.color;
+        c.globalAlpha = w.alpha;
+        c.lineWidth = 3;
+        c.beginPath();
+        c.arc(w.x, w.y, w.r, 0, Math.PI * 2);
+        c.stroke();
+        c.restore();
+      }
+
+      // Frost sparkles
+      for (let i = f.sparkles.length - 1; i >= 0; i--) {
+        const sp = f.sparkles[i];
+        sp.x += sp.vx * dt;
+        sp.y += sp.vy * dt;
+        sp.life -= dt;
+        if (sp.life <= 0) { f.sparkles.splice(i, 1); continue; }
+        pxRect(c, sp.x, sp.y, 2, 2, sp.color);
+      }
+
+      // 7. Falling Pixel Snow
+      const snowCount = Math.floor(f.snow.length * getDensityMult());
+      for (let i = 0; i < Math.min(snowCount, f.snow.length); i++) {
+        const sn = f.snow[i];
+        sn.y += sn.vy * dt;
+        sn.x += (sn.vx + Math.sin(state.time * 1.8 + sn.phase) * 8) * dt;
+        if (sn.y > LOGICAL_H) { sn.y = -4; sn.x = Math.random() * LOGICAL_W; }
+        if (sn.x > LOGICAL_W) sn.x = 0;
+        if (sn.x < 0) sn.x = LOGICAL_W;
+        pxRect(c, sn.x, sn.y, Math.max(2, sn.size * 2), Math.max(2, sn.size * 2), '#f8fafc');
+      }
+    }
+
+    // Small background snowman previewing the snowball gallery target
+    function drawFrostPreviewSnowman(c, x, y) {
+      const bob = Math.sin(state.time * 3.2) > 0 ? 0 : 2;
+      pxCircle(c, x, y - 6, 8, '#cbd5e1');
+      pxCircle(c, x - 2, y - 8, 6, '#f8fafc');
+      pxCircle(c, x, y - 18 + bob, 6, '#ffffff');
+      pxRect(c, x - 6, y - 14 + bob, 12, 2, '#ef4444'); // red scarf
+      pxRect(c, x + 2, y - 12 + bob, 2, 6, '#ef4444');
+      pxRect(c, x - 2, y - 20 + bob, 2, 2, '#0f172a');
+      pxRect(c, x + 2, y - 20 + bob, 2, 2, '#0f172a');
+      pxRect(c, x + 2, y - 18 + bob, 4, 2, '#f97316'); // carrot nose
+      pxRect(c, x - 6, y - 24 + bob, 12, 2, '#0f172a'); // top hat brim
+      pxRect(c, x - 4, y - 30 + bob, 8, 6, '#1e293b');
+    }
+
+    // 16-Bit Wooden Snowball Bar & Pile of Snowballs (Clickable Mini-Game Hub!)
+    function drawFrostSnowballBar(c, x, y, isHover, tod) {
+      const barW = 104;
+      const counterY = y + 6;
+
+      if (isHover) {
+        pxGlow(c, x + 76, y + 12, 74, '#67e8f9', 0.25);
+      }
+
+      // Ground snow shadow beneath bar & snowball crate
+      c.save();
+      c.globalAlpha = 0.28;
+      pxRect(c, x - 6, y + 36, 166, 8, '#0f172a');
+      c.restore();
+
+      // Rear Wooden Support Posts holding up the Awning Roof
+      pxRect(c, x + 6, y - 30, 8, 68, '#5c280b');
+      pxRect(c, x + 8, y - 30, 4, 68, '#78350f');
+      pxRect(c, x + barW - 14, y - 30, 8, 68, '#5c280b');
+      pxRect(c, x + barW - 12, y - 30, 4, 68, '#78350f');
+
+      // Sloped Wooden Awning Roof with Festive Stripes & Snow Cap
+      pxRect(c, x - 6, y - 40, barW + 12, 14, '#78350f');
+      for (let sx = 0; sx < barW + 8; sx += 16) {
+        pxRect(c, x - 4 + sx, y - 36, 8, 10, '#dc2626');
+        pxRect(c, x + 4 + sx, y - 36, 8, 10, '#f8fafc');
+      }
+      // Thick snowdrifts resting on roof top
+      pxRect(c, x - 8, y - 44, barW + 16, 6, '#e0f2fe');
+      pxRect(c, x - 4, y - 46, barW + 8, 4, '#ffffff');
+
+      // Warm Hanging Pixel Lanterns under the Awning
+      const lanternXs = [x + 18, x + barW - 22];
+      for (const lx of lanternXs) {
+        pxRect(c, lx + 2, y - 26, 2, 4, '#451a03');
+        pxRect(c, lx, y - 22, 6, 8, '#fde047');
+        pxGlow(c, lx + 3, y - 18, 14, '#fbbf24', tod === 'night' ? 0.42 : 0.22);
+      }
+
+      // Cozy Wooden Target Signboard hanging center-awning
+      pxRect(c, x + 36, y - 24, 32, 16, '#451a03');
+      pxRect(c, x + 38, y - 22, 28, 12, '#92400e');
+      // Little painted bullseye on sign
+      pxCircle(c, x + 52, y - 16, 4, '#ef4444');
+      pxRect(c, x + 50, y - 18, 4, 4, '#ffffff');
+
+      // Main Wooden Bar Counter (Planked 16-bit Timber)
+      pxRect(c, x - 2, counterY - 2, barW + 4, 34, '#451a03'); // crisp dark outline
+      pxRect(c, x, counterY + 6, barW, 24, '#78350f');
+      // Vertical wooden bar slats
+      for (let pxPlank = 4; pxPlank < barW - 4; pxPlank += 12) {
+        pxRect(c, x + pxPlank, counterY + 8, 10, 20, '#92400e');
+        pxRect(c, x + pxPlank, counterY + 8, 2, 20, '#b45309');
+      }
+      // Thick Wooden Bar Tabletop Ledge + Frost Trim
+      pxRect(c, x - 6, counterY, barW + 12, 8, '#b45309');
+      pxRect(c, x - 6, counterY, barW + 12, 2, '#f59e0b');
+      pxRect(c, x - 4, counterY + 6, barW + 8, 2, '#5c280b');
+      // 3 Ready Snowballs lined up right on the Wooden Bar counter!
+      for (let b = 0; b < 3; b++) {
+        const bx = x + 22 + b * 14;
+        pxCircle(c, bx, counterY - 4, 4, '#090e1a');
+        pxCircle(c, bx, counterY - 4, 3, '#e0f2fe');
+        pxRect(c, bx - 2, counterY - 6, 2, 2, '#ffffff');
+      }
+      // Cozy mug of hot cocoa on the bar counter
+      pxRect(c, x + 76, counterY - 8, 8, 8, '#dc2626');
+      pxRect(c, x + 84, counterY - 6, 2, 4, '#dc2626');
+      pxRect(c, x + 78, counterY - 12 - Math.round((state.time * 6) % 4), 2, 2, '#f8fafc'); // steam
+
+      // PILE OF SNOWBALLS NEXT TO THE WOODEN BAR (Right Side!)
+      const pileX = x + barW + 26;
+      const pileY = counterY + 26;
+      // Sturdy Wooden Snowball Crate Base
+      pxRect(c, pileX - 24, pileY - 12, 48, 18, '#451a03');
+      pxRect(c, pileX - 22, pileY - 10, 44, 14, '#92400e');
+      pxRect(c, pileX - 22, pileY - 4, 44, 2, '#5c280b');
+      pxRect(c, pileX - 22, pileY - 10, 44, 2, '#d97706');
+
+      // Pyramidal Pile of 10 Chunky 16-bit Snowballs stacked high!
+      const ballCoords = [
+        // Bottom row (4)
+        [-16, -12], [-6, -12], [6, -12], [16, -12],
+        // Middle row (3)
+        [-11, -20], [0, -20], [11, -20],
+        // Upper row (2)
+        [-6, -28], [6, -28],
+        // Top crown snowball (1)
+        [0, -36]
+      ];
+      for (const [ox, oy] of ballCoords) {
+        const sx = pileX + ox;
+        const sy = pileY + oy;
+        pxCircle(c, sx, sy, 6, '#090e1a');
+        pxCircle(c, sx, sy, 5, '#bae6fd');
+        pxCircle(c, sx - 1, sy - 1, 4, '#f8fafc');
+        pxRect(c, sx - 2, sy - 4, 2, 2, '#ffffff');
+      }
+      // Sparkling glint on top snowball
+      if (Math.sin(state.time * 5) > 0.2) {
+        pxRect(c, pileX - 2, pileY - 40, 4, 2, '#ffffff');
+        pxRect(c, pileX, pileY - 42, 2, 6, '#ffffff');
+      }
+
+      // Unmissable bobbing 16-bit Callout Badge above the Wooden Snowball Bar
+      const badgeBob = Math.round(Math.sin(state.time * 3.8) * 3);
+      drawIslandBadge(
+        c,
+        x + 68,
+        y - 62 + badgeBob,
+        isHover ? 'PLAY SNOWBALLS!' : 'SNOWBALL BAR',
+        '#67e8f9',
+        isHover
+      );
+    }
+
+    // -------------------------------------------------------------------------
+    // 4D-2. FROSTSPIRE PEAK FPS SNOWBALL DART-THROWING MINI-GAME
+    // -------------------------------------------------------------------------
+    function startSnowballGame() {
+      const sb = state.env.frost.snowball;
+      sb.active = true;
+      sb.roundOver = false;
+      sb.timeLeft = 45;
+      sb.score = 0;
+      sb.hits = 0;
+      sb.throws = 0;
+      sb.streak = 0;
+      sb.charging = false;
+      sb.power = 0;
+      sb.powerDir = 1;
+      sb.handRecoil = 0;
+      sb.snowmen = [];
+      sb.balls = [];
+      sb.splats = [];
+      sb.popups = [];
+      sb.spawnTimer = 0.2;
+      // Spawn initial trio across NEAR, MID, FAR depths
+      spawnSnowmanTarget('near');
+      spawnSnowmanTarget('mid');
+      spawnSnowmanTarget('far');
+      document.getElementById('minigameResultCard').classList.add('hidden');
+      updateFrostHUD();
+    }
+
+    // 3D-to-2D FPS Perspective Projection for Frost Valley
+    function projectFrostPoint(wx, wy, wz, camYaw = 0) {
+      const persp = 32 / (wz + 18);
+      const sx = 320 + (wx - camYaw) * persp * 270;
+      const groundY = 148 + 205 * persp;
+      const sy = groundY - wy * persp * 175;
+      return { sx, sy, groundY, persp };
+    }
+
+    function spawnSnowmanTarget(forcedBand = null) {
+      const sb = state.env.frost.snowball;
+      const bands = ['near', 'mid', 'far'];
+      const band = forcedBand || bands[Math.floor(Math.random() * bands.length)];
+      const zRange = band === 'near' ? [22, 34] : (band === 'mid' ? [45, 60] : [70, 86]);
+      const wz = zRange[0] + Math.random() * (zRange[1] - zRange[0]);
+      // Spread horizontal range so snowmen stay comfortably inside FPS view
+      const maxWx = band === 'near' ? 0.62 : (band === 'mid' ? 0.92 : 1.18);
+      let wx = (Math.random() * 2 - 1) * maxWx;
+      // Avoid overlapping existing snowmen at same band
+      for (let attempt = 0; attempt < 5; attempt++) {
+        if (!sb.snowmen.some(sm => Math.abs(sm.wz - wz) < 12 && Math.abs(sm.wx - wx) < 0.34)) break;
+        wx = (Math.random() * 2 - 1) * maxWx;
+      }
+      const isGolden = Math.random() < 0.2;
+      const moveSpeed = band === 'far' ? 0.26 : (band === 'mid' ? 0.18 : 0.11);
+      sb.snowmen.push({
+        wx,
+        wz,
+        band,
+        vx: (Math.random() < 0.5 ? -1 : 1) * (Math.random() < 0.65 ? moveSpeed : 0),
+        maxWx,
+        golden: isGolden,
+        scarfCol: isGolden ? '#facc15' : (Math.random() < 0.5 ? '#ef4444' : '#38bdf8'),
+        popAnim: 0,
+        bobPhase: Math.random() * 6.28
+      });
+    }
+
+    function releaseSnowballThrow() {
+      const sb = state.env.frost.snowball;
+      if (!sb.active || sb.roundOver || !sb.charging) return;
+      sb.charging = false;
+      const power = Math.max(0.06, Math.min(1, sb.power));
+      sb.power = 0;
+      sb.powerDir = 1;
+      sb.handRecoil = 1.0;
+      sb.throws++;
+
+      // Map Dart Gauge Power directly to Target Depth Z (NEAR ~22..36, MID ~44..62, FAR ~68..92)
+      const targetZ = 16 + power * 78;
+      const camYaw = state.mouse.smoothX * 0.22;
+      const targetPersp = 32 / (targetZ + 18);
+      const aimWx = ((sb.aimX - 320) / (targetPersp * 270)) + camYaw;
+      const targetGroundY = 148 + 205 * targetPersp;
+      const aimWy = Math.max(0.0, Math.min(0.65, (targetGroundY - sb.aimY) / (targetPersp * 175)));
+
+      sb.balls.push({
+        t: 0,
+        duration: 0.32 + power * 0.44,
+        startWx: 0.42 + camYaw,
+        startWy: -0.05,
+        startZ: 4,
+        targetWx: aimWx,
+        targetWy: aimWy,
+        targetZ,
+        arcHeight: 0.24 + power * 0.44,
+        checkedHit: false
+      });
+      SFX.throwSnow();
+    }
+
+    function updateFrostSnowball(dt) {
+      const sb = state.env.frost.snowball;
+      const stepDt = Math.min(dt, 0.04);
+
+      if (sb.handRecoil > 0) sb.handRecoil = Math.max(0, sb.handRecoil - stepDt * 4.5);
+
+      if (!sb.roundOver) {
+        sb.timeLeft -= stepDt;
+        if (sb.timeLeft <= 0) {
+          sb.timeLeft = 0;
+          sb.roundOver = true;
+          sb.charging = false;
+          if (sb.score > sb.progress.highScore) sb.progress.highScore = sb.score;
+          saveSnowProgress(sb.progress);
+          SFX.win();
+          const acc = sb.throws > 0 ? Math.round((sb.hits / sb.throws) * 100) : 0;
+          showMinigameResult(
+            'TIME UP!',
+            'FROST GALLERY FINISH',
+            `${sb.score} PTS`,
+            `HITS: ${sb.hits} (${acc}% ACC) • BEST: ${sb.progress.highScore} PTS`,
+            '#67e8f9'
+          );
+        }
+
+        // Charge oscillating dart power gauge while held
+        if (sb.charging) {
+          sb.power += sb.powerDir * stepDt * 0.92;
+          if (sb.power >= 1) { sb.power = 1; sb.powerDir = -1; }
+          if (sb.power <= 0) { sb.power = 0; sb.powerDir = 1; }
+        }
+
+        // Maintain 4 active snowmen targets
+        sb.spawnTimer -= stepDt;
+        if (sb.snowmen.length < 4 && sb.spawnTimer <= 0) {
+          spawnSnowmanTarget();
+          sb.spawnTimer = 0.65;
+        }
+      }
+
+      // Move snowmen smoothly across snowdrifts
+      for (const sm of sb.snowmen) {
+        sm.popAnim = Math.min(1, sm.popAnim + stepDt * 4.5);
+        if (sm.vx !== 0) {
+          sm.wx += sm.vx * stepDt;
+          if (sm.wx > sm.maxWx) { sm.wx = sm.maxWx; sm.vx = -Math.abs(sm.vx); }
+          if (sm.wx < -sm.maxWx) { sm.wx = -sm.maxWx; sm.vx = Math.abs(sm.vx); }
+        }
+      }
+
+      // Update flying snowballs in 3D perspective & check collisions
+      const camYaw = state.mouse.smoothX * 0.22;
+      for (let i = sb.balls.length - 1; i >= 0; i--) {
+        const b = sb.balls[i];
+        b.t += stepDt / b.duration;
+        const u = Math.min(1, b.t);
+        const curZ = b.startZ + (b.targetZ - b.startZ) * u;
+        const curWx = b.startWx + (b.targetWx - b.startWx) * u;
+        const curWy = b.startWy * (1 - u) + b.targetWy * u + Math.sin(u * Math.PI) * b.arcHeight;
+        const proj = projectFrostPoint(curWx, curWy, curZ, camYaw);
+
+        // Check collision with snowmen along depth path
+        let hitSomething = false;
+        for (let j = sb.snowmen.length - 1; j >= 0; j--) {
+          const sm = sb.snowmen[j];
+          if (Math.abs(curZ - sm.wz) < 7.5 && Math.abs(curWx - sm.wx) < 0.16 && curWy >= -0.02 && curWy <= 0.46) {
+            hitSomething = true;
+            const headshot = curWy >= 0.25;
+            sb.hits++;
+            sb.streak++;
+            sb.progress.totalHits++;
+            const mult = Math.min(4, 1 + Math.floor((sb.streak - 1) / 2));
+            let pts = (headshot ? 200 : 100) + (sm.band === 'far' ? 60 : (sm.band === 'mid' ? 25 : 0));
+            if (sm.golden) pts *= 2;
+            pts *= mult;
+            sb.score += pts;
+
+            // Burst snowman into pixel snow chunks & carrot/hat pieces
+            const smProj = projectFrostPoint(sm.wx, 0.2, sm.wz, camYaw);
+            for (let k = 0; k < 20; k++) {
+              sb.splats.push({
+                x: smProj.sx, y: smProj.sy,
+                vx: (Math.random() - 0.5) * 115,
+                vy: -30 - Math.random() * 80,
+                size: k % 4 === 0 ? 3 : 2,
+                color: k === 0 ? '#f97316' : (k < 4 ? sm.scarfCol : '#f8fafc'),
+                life: 0.55 + Math.random() * 0.4
+              });
+            }
+            sb.popups.push({
+              x: smProj.sx, y: smProj.sy - 16,
+              text: headshot ? `HEADSHOT +${pts}!` : (sm.golden ? `GOLD +${pts}!` : `+${pts}`),
+              color: headshot || sm.golden ? '#fde047' : '#67e8f9',
+              life: 1.0
+            });
+            SFX.snowHit(headshot || sm.golden);
+            sb.snowmen.splice(j, 1);
+            sb.spawnTimer = 0.25;
+            break;
+          }
+        }
+
+        if (hitSomething) {
+          sb.balls.splice(i, 1);
+          continue;
+        }
+
+        // Landed in snow without hitting a snowman
+        if (b.t >= 1) {
+          sb.streak = 0;
+          SFX.snowMiss();
+          for (let k = 0; k < 10; k++) {
+            sb.splats.push({
+              x: proj.sx, y: proj.sy,
+              vx: (Math.random() - 0.5) * 60,
+              vy: -15 - Math.random() * 35,
+              size: 2,
+              color: '#e0f2fe',
+              life: 0.35 + Math.random() * 0.25
+            });
+          }
+          // Helpful dart feedback: check closest snowman in aim line to tell if SHORT or OVER!
+          let feedback = 'MISS';
+          let closest = null;
+          for (const sm of sb.snowmen) {
+            if (Math.abs(sm.wx - b.targetWx) < 0.26) {
+              if (!closest || Math.abs(sm.wz - b.targetZ) < Math.abs(closest.wz - b.targetZ)) closest = sm;
+            }
+          }
+          if (closest) {
+            feedback = b.targetZ < closest.wz ? 'TOO SHORT!' : 'OVERTHREW!';
+          }
+          sb.popups.push({ x: proj.sx, y: proj.sy - 10, text: feedback, color: '#fca5a5', life: 0.85 });
+          sb.balls.splice(i, 1);
+        }
+      }
+
+      // Update snow splats & popups
+      for (let i = sb.splats.length - 1; i >= 0; i--) {
+        const sp = sb.splats[i];
+        sp.x += sp.vx * stepDt;
+        sp.y += sp.vy * stepDt;
+        sp.vy += 180 * stepDt;
+        sp.life -= stepDt;
+        if (sp.life <= 0) sb.splats.splice(i, 1);
+      }
+      for (let i = sb.popups.length - 1; i >= 0; i--) {
+        const pop = sb.popups[i];
+        pop.y -= 24 * stepDt;
+        pop.life -= stepDt;
+        if (pop.life <= 0) sb.popups.splice(i, 1);
+      }
+
+      updateFrostHUD();
+    }
+
+    function renderFrostSnowball(c, dt) {
+      const tod = state.timeOfDay;
+      const f = state.env.frost;
+      const sb = f.snowball;
+      const camYaw = state.mouse.smoothX * 0.22;
+
+      // 1. Arctic Sky & Aurora (FPS Horizon)
+      const skyPal = {
+        day: ['#0369a1', '#0284c7', '#38bdf8', '#7dd3fc', '#e0f2fe'],
+        sunset: ['#1e1b4b', '#6d28d9', '#be185d', '#f472b6', '#fbcfe8'],
+        night: ['#020617', '#081229', '#0c2142', '#0f3057', '#164e63']
+      }[tod];
+      drawDitherSky(c, 0, 165, skyPal);
+      drawStars(c, tod === 'day' ? 0.15 : 0.9);
+
+      // Shimmering Aurora
+      c.save();
+      const auroraAlpha = tod === 'day' ? 0.22 : 0.45;
+      for (let x = 0; x < LOGICAL_W; x += 6) {
+        const ay = 34 + Math.sin(x * 0.016 + state.time) * 14;
+        c.globalAlpha = auroraAlpha * 0.55;
+        pxRect(c, x, ay, 6, 30, '#2dd4bf');
+        c.globalAlpha = auroraAlpha * 0.35;
+        pxRect(c, x, ay - 10, 6, 18, '#818cf8');
+      }
+      c.restore();
+
+      // Distant Ice Fortress Silhouette on the Horizon
+      const fortX = Math.round(320 - camYaw * 95);
+      pxRect(c, fortX - 24, 108, 48, 48, '#38bdf8');
+      pxRect(c, fortX - 10, 82, 20, 74, '#bae6fd');
+      pxRect(c, fortX - 4, 70, 8, 12, '#ffffff');
+      pxRect(c, fortX - 38, 122, 16, 34, '#7dd3fc');
+      pxRect(c, fortX + 22, 120, 16, 36, '#7dd3fc');
+
+      // 2. FPS Perspective Snowy Gallery Ground (3 Distinct Depth Bands)
+      pxRect(c, 0, 152, LOGICAL_W, 208, tod === 'night' ? '#0c4a6e' : '#bae6fd');
+      // FAR snowdrift band
+      pxRect(c, 0, 198, LOGICAL_W, 162, tod === 'night' ? '#0e5882' : '#cfeafe');
+      // MID snowdrift band
+      pxRect(c, 0, 232, LOGICAL_W, 128, tod === 'night' ? '#136896' : '#e0f2fe');
+      // NEAR snowdrift band
+      pxRect(c, 0, 278, LOGICAL_W, 82, tod === 'night' ? '#1678ad' : '#f0f9ff');
+
+      // Subtle dashed depth marker lines so player can judge NEAR / MID / FAR like darts
+      c.save();
+      c.globalAlpha = 0.35;
+      for (let x = 20; x < LOGICAL_W - 20; x += 18) {
+        pxRect(c, x, 205, 8, 1, '#38bdf8');
+        pxRect(c, x, 240, 10, 1, '#0284c7');
+        pxRect(c, x, 286, 12, 1, '#0369a1');
+      }
+      c.restore();
+
+      // 3. Render Snowmen Targets (Sorted back-to-front by wz for true FPS occlusion!)
+      const sortedSnowmen = [...sb.snowmen].sort((a, b) => b.wz - a.wz);
+      for (const sm of sortedSnowmen) {
+        const proj = projectFrostPoint(sm.wx, 0, sm.wz, camYaw);
+        const s = proj.persp * 1.45 * sm.popAnim;
+        const bx = Math.round(proj.sx);
+        const by = Math.round(proj.groundY + Math.sin(state.time * 4 + sm.bobPhase) * 1.5);
+
+        // Ground shadow
+        c.save();
+        c.globalAlpha = 0.28;
+        pxRect(c, bx - 14 * s, by - 2 * s, 28 * s, 5 * s, '#0f172a');
+        c.restore();
+
+        // Bottom snowball
+        pxCircle(c, bx, by - 11 * s, 12 * s, '#cbd5e1');
+        pxCircle(c, bx - 1 * s, by - 12 * s, 10 * s, '#f8fafc');
+        // Middle torso snowball
+        pxCircle(c, bx, by - 26 * s, 9 * s, '#e2e8f0');
+        pxCircle(c, bx - 1 * s, by - 27 * s, 7.5 * s, '#ffffff');
+        // Twig arms
+        pxRect(c, bx - 16 * s, by - 28 * s, 8 * s, 2 * s, '#78350f');
+        pxRect(c, bx + 8 * s, by - 28 * s, 8 * s, 2 * s, '#78350f');
+        // Scarf
+        pxRect(c, bx - 8 * s, by - 34 * s, 16 * s, 3 * s, sm.scarfCol);
+        pxRect(c, bx + 3 * s, by - 31 * s, 3 * s, 7 * s, sm.scarfCol);
+        // Head snowball
+        pxCircle(c, bx, by - 40 * s, 7 * s, '#f8fafc');
+        // Coal eyes & carrot nose
+        pxRect(c, bx - 3 * s, by - 42 * s, 2 * s, 2 * s, '#0f172a');
+        pxRect(c, bx + 1 * s, by - 42 * s, 2 * s, 2 * s, '#0f172a');
+        pxRect(c, bx, by - 40 * s, 5 * s, 2 * s, '#f97316');
+        // Top hat (or Golden Crown for bonus snowman!)
+        if (sm.golden) {
+          pxRect(c, bx - 6 * s, by - 50 * s, 12 * s, 5 * s, '#facc15');
+          pxRect(c, bx - 6 * s, by - 53 * s, 3 * s, 3 * s, '#fef08a');
+          pxRect(c, bx - 1.5 * s, by - 54 * s, 3 * s, 4 * s, '#fef08a');
+          pxRect(c, bx + 3 * s, by - 53 * s, 3 * s, 3 * s, '#fef08a');
+        } else {
+          pxRect(c, bx - 8 * s, by - 47 * s, 16 * s, 2 * s, '#1e293b');
+          pxRect(c, bx - 5 * s, by - 55 * s, 10 * s, 8 * s, '#0f172a');
+          pxRect(c, bx - 5 * s, by - 49 * s, 10 * s, 2 * s, sm.scarfCol);
+        }
+
+        // Tiny distance tag above snowman so player reads throw strength like darts
+        c.save();
+        c.font = 'bold 12px Silkscreen, monospace';
+        c.textAlign = 'center';
+        const tagY = Math.round(by - 64 * s);
+        c.fillStyle = '#090e1a';
+        c.fillText(sm.band.toUpperCase(), bx + 2, tagY + 2);
+        c.fillStyle = sm.band === 'near' ? '#34d399' : (sm.band === 'mid' ? '#67e8f9' : '#f0abfc');
+        c.fillText(sm.band.toUpperCase(), bx, tagY);
+        c.restore();
+      }
+
+      // 4. Render Flying Snowballs in 3D Arc
+      for (const b of sb.balls) {
+        const u = Math.min(1, b.t);
+        const curZ = b.startZ + (b.targetZ - b.startZ) * u;
+        const curWx = b.startWx + (b.targetWx - b.startWx) * u;
+        const curWy = b.startWy * (1 - u) + b.targetWy * u + Math.sin(u * Math.PI) * b.arcHeight;
+        const proj = projectFrostPoint(curWx, curWy, curZ, camYaw);
+        const r = Math.max(2, Math.round(10 * proj.persp));
+
+        // Ground shadow under flying snowball
+        c.save();
+        c.globalAlpha = 0.25;
+        pxCircle(c, proj.sx, proj.groundY, Math.max(2, r * 0.8), '#0f172a');
+        c.restore();
+
+        // Crisp 64-bit pixel snowball
+        pxCircle(c, proj.sx, proj.sy, r + 1, '#090e1a');
+        pxCircle(c, proj.sx, proj.sy, r, '#e0f2fe');
+        pxCircle(c, proj.sx - 1, proj.sy - 1, Math.max(1, r - 2), '#ffffff');
+      }
+
+      // 5. Snow Splats & Floating Score Popups
+      for (const sp of sb.splats) {
+        pxRect(c, sp.x, sp.y, sp.size, sp.size, sp.color);
+      }
+      c.save();
+      c.font = 'bold 14px Silkscreen, monospace';
+      c.textAlign = 'center';
+      for (const pop of sb.popups) {
+        c.globalAlpha = Math.min(1, pop.life * 1.4);
+        c.fillStyle = '#090e1a';
+        c.fillText(pop.text, Math.round(pop.x) + 2, Math.round(pop.y) + 2);
+        c.fillStyle = pop.color;
+        c.fillText(pop.text, Math.round(pop.x), Math.round(pop.y));
+      }
+      c.restore();
+
+      // 6. First-Person Winter-Gloved Hand & Ready Snowball (Bottom-Right Viewmodel!)
+      const pullBack = sb.charging ? sb.power * 26 : 0;
+      const recoilY = sb.handRecoil * 34;
+      const handX = Math.round(516 + (sb.aimX - 320) * 0.14 + pullBack * 0.7);
+      const handY = Math.round(298 + (sb.aimY - 220) * 0.08 + pullBack + recoilY);
+
+      // Coat sleeve
+      pxRect(c, handX + 18, handY + 26, 46, 56, '#1e3a8a');
+      pxRect(c, handX + 14, handY + 22, 42, 10, '#f8fafc'); // furry white cuff
+      // Winter Mitt / Glove
+      pxRect(c, handX - 6, handY + 2, 34, 24, '#0284c7');
+      pxRect(c, handX - 4, handY + 4, 28, 18, '#38bdf8');
+      pxRect(c, handX - 14, handY + 8, 12, 10, '#0284c7'); // thumb
+      // Snowball held in hand (hidden briefly right after throwing)
+      if (sb.handRecoil < 0.25) {
+        pxCircle(c, handX + 4, handY - 6, 15, '#090e1a');
+        pxCircle(c, handX + 4, handY - 6, 14, '#bae6fd');
+        pxCircle(c, handX + 2, handY - 8, 11, '#ffffff');
+      }
+
+      // 7. FPS Pixel Dart Crosshair + Floating Mini Charge Bar right beside reticle
+      const ax = Math.round(sb.aimX);
+      const ay = Math.round(sb.aimY);
+      const spread = sb.charging ? Math.max(4, 11 - sb.power * 6) : 9;
+      pxRect(c, ax - spread - 6, ay - 1, 6, 2, '#67e8f9');
+      pxRect(c, ax + spread, ay - 1, 6, 2, '#67e8f9');
+      pxRect(c, ax - 1, ay - spread - 6, 2, 6, '#67e8f9');
+      pxRect(c, ax - 1, ay + spread, 2, 6, '#67e8f9');
+      pxRect(c, ax - 1, ay - 1, 2, 2, sb.charging ? '#fde047' : '#ffffff');
+
+      if (sb.charging) {
+        // Compact vertical power bar beside crosshair for instant eye-level dart reading
+        const gx = ax + 18;
+        const gy = ay - 16;
+        pxRect(c, gx - 1, gy - 1, 7, 34, '#090e1a');
+        pxRect(c, gx, gy, 5, 32, '#0f172a');
+        const fillH = Math.round(sb.power * 32);
+        const barCol = sb.power < 0.36 ? '#34d399' : (sb.power < 0.70 ? '#38bdf8' : '#e879f9');
+        pxRect(c, gx, gy + 32 - fillH, 5, fillH, barCol);
+      }
+
+      // 8. Falling Snowflakes
+      const snowCount = Math.floor(f.snow.length * getDensityMult() * 0.7);
+      for (let i = 0; i < Math.min(snowCount, f.snow.length); i++) {
+        const sn = f.snow[i];
+        sn.y += sn.vy * dt;
+        sn.x += (sn.vx + Math.sin(state.time * 1.8 + sn.phase) * 8) * dt;
+        if (sn.y > LOGICAL_H) { sn.y = -4; sn.x = Math.random() * LOGICAL_W; }
+        if (sn.x > LOGICAL_W) sn.x = 0;
+        if (sn.x < 0) sn.x = LOGICAL_W;
+        pxRect(c, sn.x, sn.y, sn.size, sn.size, '#f8fafc');
+      }
+    }
+
+    function updateFrostHUD() {
+      const sb = state.env.frost.snowball;
+      const statsEl = document.getElementById('snowStatsBadge');
+      if (statsEl) {
+        statsEl.innerHTML = sb.active
+          ? `SCORE: ${sb.score} &bull; ${Math.ceil(sb.timeLeft)}S`
+          : `BEST: ${sb.progress.highScore} PTS`;
+      }
+      const btn = document.getElementById('snowToggleBtn');
+      const lbl = document.getElementById('snowToggleLabel');
+      if (btn && lbl) {
+        btn.classList.toggle('active', sb.active);
+        btn.classList.toggle('cta-pulse', !sb.active);
+        lbl.textContent = sb.active ? 'EXIT SNOWBALLS' : 'PLAY SNOWBALLS';
+      }
+      const hud = document.getElementById('snowballActionHud');
+      if (hud) {
+        hud.classList.toggle('hidden', !(state.currentView === 'frost' && sb.active));
+        if (sb.active) {
+          const pct = (sb.power * 100).toFixed(1);
+          document.getElementById('snowGaugeFill').style.width = `${pct}%`;
+          document.getElementById('snowGaugeNeedle').style.left = `calc(${pct}% - 3px)`;
+          const mult = Math.min(4, 1 + Math.floor(Math.max(0, sb.streak - 1) / 2));
+          document.getElementById('snowStreakText').textContent = `STREAK x${mult}`;
+          document.getElementById('snowPromptText').textContent = sb.charging
+            ? 'RELEASE TO THROW!'
+            : 'AIM & HOLD CLICK / SPACE TO THROW';
+        }
+      }
+
+      if (state.currentView === 'frost') {
+        document.getElementById('contentSlotTitle').textContent = 'SNOWBALL STATS';
+        document.getElementById('contentSlotBadge').textContent = `${sb.progress.totalHits} HITS`;
+        document.getElementById('contentSlotBody').innerHTML = `
+          <div class="flex justify-between py-0.5 border-b border-white/5"><span>HIGH SCORE</span><span class="text-cyan-300">${sb.progress.highScore} PTS</span></div>
+          <div class="flex justify-between py-0.5 border-b border-white/5"><span>TOTAL HITS</span><span class="text-emerald-300">${sb.progress.totalHits}</span></div>
+          <div class="text-xs text-slate-400 mt-1">Match gauge power to <span class="text-emerald-300">NEAR</span>, <span class="text-cyan-300">MID</span>, or <span class="text-fuchsia-300">FAR</span> snowmen. Aim for hats for Headshots!</div>
+        `;
+      }
+    }
+
+    function showMinigameResult(badge, title, mainStat, subStat, accentColor) {
+      const card = document.getElementById('minigameResultCard');
+      const badgeEl = document.getElementById('resultBadge');
+      badgeEl.textContent = badge;
+      badgeEl.style.color = accentColor;
+      badgeEl.style.borderColor = accentColor;
+      document.getElementById('resultTitle').textContent = title;
+      document.getElementById('resultMainStat').textContent = mainStat;
+      document.getElementById('resultSubStat').textContent = subStat;
+      card.classList.remove('hidden');
+    }
+
+    function drawIceCrystalCluster(c, x, y, s) {
+      pxGlow(c, x, y - 10 * s, 26 * s, '#67e8f9', 0.25);
+      // Left shard
+      pxRect(c, x - 18 * s, y - 18 * s, 9 * s, 24 * s, '#06b6d4');
+      pxRect(c, x - 18 * s, y - 18 * s, 4 * s, 24 * s, '#a5f3fc');
+      // Right shard
+      pxRect(c, x + 9 * s, y - 16 * s, 9 * s, 22 * s, '#0891b2');
+      pxRect(c, x + 9 * s, y - 16 * s, 4 * s, 22 * s, '#67e8f9');
+      // Center tall crystal
+      pxRect(c, x - 7 * s, y - 32 * s, 14 * s, 38 * s, '#22d3ee');
+      pxRect(c, x - 7 * s, y - 32 * s, 7 * s, 38 * s, '#cffafe');
+      pxRect(c, x - 3 * s, y - 40 * s, 6 * s, 8 * s, '#ffffff');
+    }
+
+    // -------------------------------------------------------------------------
+    // 5. REAL-TIME 16-BIT PIXEL ANALOG CLOCK (64x64 CHUNKY PIXEL GRID)
+    // -------------------------------------------------------------------------
+    const digitalTimeEl = document.getElementById('digitalTime');
+    const digitalDateEl = document.getElementById('digitalDate');
+
+    function renderPixelClock() {
+      const c = clockCtx;
+      const W = 64;
+      const H = 64;
+      const cx = 32;
+      const cy = 32;
+      const envMeta = ENVIRONMENTS[state.currentView];
+
+      c.clearRect(0, 0, W, H);
+
+      // Ornate outer metallic 16-bit pixel bezel (theme-reactive)
+      pxCircle(c, cx, cy, 30, '#090e1a');
+      pxCircle(c, cx, cy, 28, envMeta.clockRimDark);
+      pxCircle(c, cx, cy, 27, envMeta.clockRim);
+      // Top-left metallic highlight glint
+      pxRect(c, cx - 14, cy - 25, 10, 2, '#ffffff');
+      pxRect(c, cx - 22, cy - 17, 3, 6, '#ffffff');
+
+      // Inner dial recess
+      pxCircle(c, cx, cy, 24, '#0f172a');
+      pxCircle(c, cx, cy, 23, '#172038');
+
+      // Subtle animated miniature pendulum detail at bottom of dial
+      const pendAngle = Math.sin(state.time * 3.14159) * 0.25;
+      const pxEnd = Math.round(cx + Math.sin(pendAngle) * 8);
+      const pyEnd = Math.round(cy + 10 + Math.cos(pendAngle) * 5);
+      c.strokeStyle = envMeta.clockRimDark;
+      c.lineWidth = 2;
+      c.beginPath();
+      c.moveTo(cx, cy + 5);
+      c.lineTo(pxEnd, pyEnd);
+      c.stroke();
+      pxCircle(c, pxEnd, pyEnd, 2, envMeta.clockRim);
+
+      // 12 Hour Pixel Tick Marks
+      for (let i = 0; i < 12; i++) {
+        const ang = (i / 12) * Math.PI * 2 - Math.PI / 2;
+        const isCardinal = i % 3 === 0;
+        const rInner = isCardinal ? 17 : 19;
+        const rOuter = 21;
+        const x1 = Math.round(cx + Math.cos(ang) * rInner);
+        const y1 = Math.round(cy + Math.sin(ang) * rInner);
+        const x2 = Math.round(cx + Math.cos(ang) * rOuter);
+        const y2 = Math.round(cy + Math.sin(ang) * rOuter);
+
+        c.strokeStyle = isCardinal ? envMeta.clockRim : '#94a3b8';
+        c.lineWidth = isCardinal ? 2 : 1;
+        c.beginPath();
+        c.moveTo(x1, y1);
+        c.lineTo(x2, y2);
+        c.stroke();
+      }
+
+      // Real-Time Local System Clock
+      const now = new Date();
+      const hrs = now.getHours();
+      const mins = now.getMinutes();
+      const secs = now.getSeconds();
+
+      const secAng = (secs / 60) * Math.PI * 2 - Math.PI / 2;
+      const minAng = ((mins + secs / 60) / 60) * Math.PI * 2 - Math.PI / 2;
+      const hrAng = (((hrs % 12) + mins / 60) / 12) * Math.PI * 2 - Math.PI / 2;
+
+      // Hour hand
+      drawClockHand(c, cx, cy, hrAng, 11, 2, '#f8fafc');
+      // Minute hand
+      drawClockHand(c, cx, cy, minAng, 16, 2, '#e2e8f0');
+      // Crisp ticking Second hand
+      drawClockHand(c, cx, cy, secAng, 19, 1, envMeta.clockRim);
+
+      // Center ornate pin
+      pxCircle(c, cx, cy, 3, '#090e1a');
+      pxCircle(c, cx, cy, 2, envMeta.clockRim);
+      pxRect(c, cx - 1, cy - 1, 1, 1, '#ffffff');
+
+      // Update hover digital readout
+      const hh = String(hrs).padStart(2, '0');
+      const mm = String(mins).padStart(2, '0');
+      const ss = String(secs).padStart(2, '0');
+      digitalTimeEl.textContent = `${hh}:${mm}:${ss}`;
+      digitalDateEl.textContent = now.toLocaleDateString(undefined, {
+        weekday: 'short', month: 'short', day: 'numeric'
+      }).toUpperCase();
+    }
+
+    function drawClockHand(c, cx, cy, angle, length, width, color) {
+      c.save();
+      c.strokeStyle = color;
+      c.lineWidth = width;
+      c.lineCap = 'square';
+      c.beginPath();
+      c.moveTo(cx, cy);
+      c.lineTo(Math.round(cx + Math.cos(angle) * length), Math.round(cy + Math.sin(angle) * length));
+      c.stroke();
+      c.restore();
+    }
+
+    // -------------------------------------------------------------------------
+    // 6. SCENE TRANSITIONS, INTERACTION & HUD CONTROLLER
+    // -------------------------------------------------------------------------
+    let toastTimer = null;
+    function showToast(msg) {
+      const box = document.getElementById('toastBox');
+      box.textContent = msg;
+      box.style.opacity = '1';
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => { box.style.opacity = '0'; }, 1800);
+    }
+
+    function navigateTo(viewId, zoomX = LOGICAL_W / 2, zoomY = LOGICAL_H / 2) {
+      if (state.transition.active || viewId === state.currentView) return;
+      state.transition = {
+        active: true,
+        progress: 0,
+        targetView: viewId,
+        zoomX,
+        zoomY,
+        switched: false
+      };
+    }
+
+    function applyViewUI(viewId) {
+      const meta = ENVIRONMENTS[viewId];
+      document.documentElement.style.setProperty('--accent', meta.accent);
+      document.getElementById('sceneSubtitle').textContent = meta.name;
+      document.getElementById('moduleEnvName').textContent = meta.shortName;
+      document.getElementById('moduleEnvHint').textContent = meta.hint;
+
+      const dot = document.getElementById('statusDot');
+      dot.style.backgroundColor = meta.accent;
+      dot.style.boxShadow = `0 0 8px ${meta.accent}`;
+
+      const backBtn = document.getElementById('backToMapBtn');
+      if (viewId === 'world') {
+        backBtn.classList.add('hidden');
+      } else {
+        backBtn.classList.remove('hidden');
+      }
+
+      const fishHud = document.getElementById('emeraldFishHud');
+      const parkourHud = document.getElementById('neonParkourHud');
+      const snowHud = document.getElementById('frostSnowHud');
+      document.getElementById('minigameResultCard').classList.add('hidden');
+
+      if (viewId === 'emerald') {
+        fishHud.classList.remove('hidden');
+        updateFishingHUD();
+      } else {
+        fishHud.classList.add('hidden');
+        state.env.emerald.fishing.active = false;
+        state.env.emerald.fishing.phase = 'idle';
+        syncFishingActionHUD();
+        document.getElementById('catchCard').classList.add('hidden');
+      }
+
+      if (viewId === 'neon') {
+        parkourHud.classList.remove('hidden');
+        updateNeonHUD();
+      } else {
+        parkourHud.classList.add('hidden');
+        state.env.neon.parkour.active = false;
+        document.getElementById('parkourActionHud').classList.add('hidden');
+      }
+
+      if (viewId === 'frost') {
+        snowHud.classList.remove('hidden');
+        updateFrostHUD();
+      } else {
+        snowHud.classList.add('hidden');
+        state.env.frost.snowball.active = false;
+        state.env.frost.snowball.charging = false;
+        document.getElementById('snowballActionHud').classList.add('hidden');
+      }
+
+      if (viewId === 'world') {
+        document.getElementById('contentSlotTitle').textContent = 'CONTENT SLOT';
+        document.getElementById('contentSlotBadge').textContent = 'READY';
+        document.getElementById('contentSlotBody').textContent = 'Mount custom widgets, audio controls, or scene tools here.';
+      }
+
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.nav === viewId);
+      });
+    }
+
+    function handleCanvasClick(lx, ly) {
+      if (state.transition.active) return;
+
+      if (state.currentView === 'world') {
+        const px = state.mouse.smoothX;
+        const py = state.mouse.smoothY;
+        for (const isl of WORLD_ISLANDS) {
+          const ix = isl.x - px * 16;
+          const iy = isl.y - py * 8;
+          const dx = (lx - ix) / isl.rx;
+          const dy = (ly - iy) / isl.ry;
+          if (dx * dx + dy * dy <= 1.15) {
+            navigateTo(isl.id, ix, iy);
+            return;
+          }
+        }
+      } else if (state.currentView === 'emerald') {
+        const e = state.env.emerald;
+        const f = e.fishing;
+        const pierX = 278 - state.mouse.smoothX * 12;
+        const clickedDock = lx >= pierX - 6 && lx <= pierX + 90 && ly >= 224 && ly <= 274;
+
+        if (f.active) {
+          if (ly > 266 || f.phase !== 'idle') {
+            triggerFishingAction(lx, ly);
+          } else if (clickedDock) {
+            f.active = false;
+            f.phase = 'idle';
+            updateFishingHUD();
+            showToast('EXITED FISHING');
+          } else {
+            // Still allow toggling cozy lights while fishing
+            e.lightsOn = !e.lightsOn;
+            showToast(e.lightsOn ? 'COZY LIGHTS ON' : 'COZY LIGHTS OFF');
+          }
+        } else if (clickedDock) {
+          f.active = true;
+          f.phase = 'idle';
+          updateFishingHUD();
+          showToast('FISHING MODE: CLICK LAKE OR SPACE');
+        } else if (ly > 264) {
+          // Clicked water -> pixel ripple
+          e.ripples.push({ x: lx, y: ly, r: 4, alpha: 0.95 });
+          SFX.splash();
+          showToast('WATER RIPPLE');
+        } else {
+          // Clicked cabins / lanterns -> toggle cozy lights & emit sparks
+          e.lightsOn = !e.lightsOn;
+          for (let i = 0; i < 16; i++) {
+            e.sparks.push({
+              x: lx,
+              y: ly,
+              vx: (Math.random() - 0.5) * 70,
+              vy: -25 - Math.random() * 45,
+              life: 0.6 + Math.random() * 0.5,
+              color: i % 2 === 0 ? '#fde047' : '#fb923c'
+            });
+          }
+          showToast(e.lightsOn ? 'COZY LIGHTS ON' : 'COZY LIGHTS OFF');
+        }
+      } else if (state.currentView === 'neon') {
+        const n = state.env.neon;
+        if (n.parkour.active) {
+          // Clicking canvas during parkour triggers a quick jump for touch/mouse convenience
+          n.parkour.player.jumpBuffer = 0.14;
+          return;
+        }
+        const padX = 224 - state.mouse.smoothX * 12;
+        const clickedParkour = lx >= padX - 8 && lx <= padX + 200 && ly >= 244 && ly <= 338;
+        if (clickedParkour) {
+          n.parkour.active = true;
+          buildNeonParkourLevel();
+          document.getElementById('minigameResultCard').classList.add('hidden');
+          SFX.spring();
+          updateNeonHUD();
+          showToast('PARKOUR: WASD + SPACE TO CLIMB!');
+          return;
+        }
+        if (ly >= 216 && ly <= 243) {
+          n.trainBoost = 240;
+          showToast('MONORAIL OVERDRIVE!');
+        } else {
+          n.beaconAlpha = 1.0;
+          n.signPulse = 1.0;
+          showToast('NEON BEACON PULSE');
+        }
+      } else if (state.currentView === 'frost') {
+        const f = state.env.frost;
+        if (f.snowball.active) {
+          if (!f.snowball.roundOver) {
+            f.snowball.aimX = lx;
+            f.snowball.aimY = ly;
+            f.snowball.charging = true;
+            f.snowball.power = 0.04;
+            f.snowball.powerDir = 1;
+          }
+          return;
+        }
+        const barX = 240 - state.mouse.smoothX * 11;
+        const clickedBar = lx >= barX - 8 && lx <= barX + 164 && ly >= 214 && ly <= 316;
+        if (clickedBar) {
+          startSnowballGame();
+          SFX.throwSnow();
+          showToast('SNOWBALL BAR: AIM & HOLD TO THROW!');
+          return;
+        }
+        f.auroraSurge = 1.0;
+        f.crystalWaves.push({ x: lx, y: ly, r: 6, alpha: 0.95, color: '#67e8f9' });
+        f.crystalWaves.push({ x: lx, y: ly, r: 2, alpha: 0.85, color: '#e879f9' });
+        for (let i = 0; i < 20; i++) {
+          const ang = (i / 20) * Math.PI * 2;
+          const spd = 25 + Math.random() * 45;
+          f.sparkles.push({
+            x: lx,
+            y: ly,
+            vx: Math.cos(ang) * spd,
+            vy: Math.sin(ang) * spd,
+            life: 0.5 + Math.random() * 0.5,
+            color: i % 2 === 0 ? '#cffafe' : '#f0abfc'
+          });
+        }
+        showToast('GLACIAL RESONANCE');
+      }
+    }
+
+    // Pointer & Touch Events on Canvas
+    canvas.addEventListener('pointermove', (ev) => {
+      const pt = screenToLogical(ev.clientX, ev.clientY);
+      state.mouse.x = pt.x;
+      state.mouse.y = pt.y;
+      state.mouse.normX = Math.max(-1, Math.min(1, (pt.x / LOGICAL_W) * 2 - 1));
+      state.mouse.normY = Math.max(-1, Math.min(1, (pt.y / LOGICAL_H) * 2 - 1));
+
+      if (state.currentView === 'world' && !state.transition.active) {
+        let found = null;
+        for (const isl of WORLD_ISLANDS) {
+          const ix = isl.x - state.mouse.smoothX * 16;
+          const iy = isl.y - state.mouse.smoothY * 8;
+          const dx = (pt.x - ix) / isl.rx;
+          const dy = (pt.y - iy) / isl.ry;
+          if (dx * dx + dy * dy <= 1.1) {
+            found = isl.id;
+            break;
+          }
+        }
+        state.hoveredIsland = found;
+        canvas.style.cursor = found ? 'pointer' : 'default';
+      } else {
+        state.hoveredIsland = null;
+        if (state.currentView === 'emerald') {
+          const pierX = 278 - state.mouse.smoothX * 12;
+          state.env.emerald.fishing.hoveredDock = (pt.x >= pierX - 6 && pt.x <= pierX + 90 && pt.y >= 224 && pt.y <= 274);
+        }
+        if (state.currentView === 'neon' && !state.env.neon.parkour.active) {
+          const padX = 224 - state.mouse.smoothX * 12;
+          state.env.neon.hoveredParkour = (pt.x >= padX - 8 && pt.x <= padX + 200 && pt.y >= 244 && pt.y <= 338);
+        } else {
+          state.env.neon.hoveredParkour = false;
+        }
+        if (state.currentView === 'frost' && !state.env.frost.snowball.active) {
+          const barX = 240 - state.mouse.smoothX * 11;
+          state.env.frost.hoveredBar = (pt.x >= barX - 8 && pt.x <= barX + 164 && pt.y >= 214 && pt.y <= 316);
+        } else {
+          state.env.frost.hoveredBar = false;
+        }
+        if (state.currentView === 'frost' && state.env.frost.snowball.active) {
+          state.env.frost.snowball.aimX = Math.max(20, Math.min(LOGICAL_W - 20, pt.x));
+          state.env.frost.snowball.aimY = Math.max(90, Math.min(315, pt.y));
+          canvas.style.cursor = 'none';
+        } else {
+          canvas.style.cursor = 'pointer';
+        }
+      }
+    });
+
+    canvas.addEventListener('pointerdown', (ev) => {
+      const pt = screenToLogical(ev.clientX, ev.clientY);
+      handleCanvasClick(pt.x, pt.y);
+    });
+
+    window.addEventListener('pointerup', () => {
+      if (state.currentView === 'frost' && state.env.frost.snowball.active && state.env.frost.snowball.charging) {
+        releaseSnowballThrow();
+      }
+    });
+
+    // HUD Button Listeners
+    document.querySelectorAll('.nav-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const target = btn.dataset.nav;
+        const isl = WORLD_ISLANDS.find(i => i.id === target);
+        navigateTo(target, isl ? isl.x : LOGICAL_W / 2, isl ? isl.y : LOGICAL_H / 2);
+      });
+    });
+
+    document.getElementById('backToMapBtn').addEventListener('click', () => {
+      navigateTo('world');
+    });
+
+    document.getElementById('fishToggleBtn').addEventListener('click', () => {
+      const f = state.env.emerald.fishing;
+      f.active = !f.active;
+      f.phase = 'idle';
+      updateFishingHUD();
+      showToast(f.active ? 'FISHING MODE: CLICK LAKE OR SPACE' : 'EXITED FISHING');
+    });
+
+    document.getElementById('catchCard').addEventListener('click', () => {
+      document.getElementById('catchCard').classList.add('hidden');
+    });
+
+    document.getElementById('fishingActionHud').addEventListener('click', () => {
+      if (state.currentView === 'emerald' && state.env.emerald.fishing.active) {
+        triggerFishingAction();
+      }
+    });
+
+    // Neon Citadel Parkour HUD Listeners
+    document.getElementById('parkourToggleBtn').addEventListener('click', () => {
+      const pk = state.env.neon.parkour;
+      pk.active = !pk.active;
+      if (pk.active) {
+        buildNeonParkourLevel();
+        document.getElementById('minigameResultCard').classList.add('hidden');
+        showToast('PARKOUR: WASD + SPACE TO CLIMB!');
+      } else {
+        showToast('EXITED PARKOUR');
+      }
+      updateNeonHUD();
+    });
+
+    document.getElementById('parkourResetBtn').addEventListener('click', () => {
+      if (state.env.neon.parkour.active) {
+        buildNeonParkourLevel();
+        document.getElementById('minigameResultCard').classList.add('hidden');
+        showToast('COURSE RESET');
+      }
+    });
+
+    // On-screen touch buttons for Neon Parkour
+    document.querySelectorAll('.touch-key').forEach(btn => {
+      const code = btn.dataset.touchKey;
+      const press = (ev) => {
+        ev.preventDefault();
+        state.keys[code] = true;
+        if (code === 'Space' && state.env.neon.parkour.active) {
+          state.env.neon.parkour.player.jumpBuffer = 0.14;
+        }
+      };
+      const release = (ev) => {
+        ev.preventDefault();
+        state.keys[code] = false;
+      };
+      btn.addEventListener('pointerdown', press);
+      btn.addEventListener('pointerup', release);
+      btn.addEventListener('pointerleave', release);
+      btn.addEventListener('pointercancel', release);
+    });
+
+    // Frostspire Peak Snowball FPS HUD Listeners
+    document.getElementById('snowToggleBtn').addEventListener('click', () => {
+      const sb = state.env.frost.snowball;
+      if (!sb.active) {
+        startSnowballGame();
+        showToast('HOLD CLICK OR SPACE TO THROW!');
+      } else {
+        sb.active = false;
+        sb.charging = false;
+        document.getElementById('minigameResultCard').classList.add('hidden');
+        canvas.style.cursor = 'pointer';
+        updateFrostHUD();
+        showToast('EXITED SNOWBALL GALLERY');
+      }
+    });
+
+    // Shared Result Card Buttons
+    document.getElementById('resultReplayBtn').addEventListener('click', () => {
+      document.getElementById('minigameResultCard').classList.add('hidden');
+      if (state.currentView === 'frost') startSnowballGame();
+      else if (state.currentView === 'neon') buildNeonParkourLevel();
+    });
+    document.getElementById('resultCloseBtn').addEventListener('click', () => {
+      document.getElementById('minigameResultCard').classList.add('hidden');
+    });
+
+    const moduleDrawer = document.getElementById('moduleDrawer');
+    document.getElementById('toggleModuleBtn').addEventListener('click', () => {
+      moduleDrawer.classList.toggle('collapsed');
+    });
+    document.getElementById('closeModuleBtn').addEventListener('click', () => {
+      moduleDrawer.classList.add('collapsed');
+    });
+
+    document.querySelectorAll('.tod-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.timeOfDay = btn.dataset.tod;
+        document.querySelectorAll('.tod-btn').forEach(b => b.classList.toggle('active', b === btn));
+        showToast(`LIGHTING: ${state.timeOfDay.toUpperCase()}`);
+      });
+    });
+
+    document.querySelectorAll('.part-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.particleDensity = btn.dataset.particles;
+        document.querySelectorAll('.part-btn').forEach(b => b.classList.toggle('active', b === btn));
+        showToast(`PARTICLES: ${state.particleDensity.toUpperCase()}`);
+      });
+    });
+
+    const audioToggleBtn = document.getElementById('audioToggleBtn');
+    if (audioToggleBtn) {
+      audioToggleBtn.addEventListener('click', () => {
+        state.audioEnabled = !state.audioEnabled;
+        audioToggleBtn.classList.toggle('active', state.audioEnabled);
+        audioToggleBtn.textContent = state.audioEnabled ? 'SFX: ON' : 'SFX: OFF';
+        audioToggleBtn.classList.toggle('text-emerald-300', state.audioEnabled);
+        audioToggleBtn.classList.toggle('text-slate-400', !state.audioEnabled);
+        showToast(state.audioEnabled ? 'AUDIO ENABLED' : 'AUDIO MUTED');
+      });
+    }
+
+    window.addEventListener('keydown', (ev) => {
+      state.keys[ev.code] = true;
+
+      if (state.currentView === 'emerald') {
+        const f = state.env.emerald.fishing;
+        if (ev.code === 'Space') {
+          const catchCard = document.getElementById('catchCard');
+          if (!catchCard.classList.contains('hidden') || f.active) {
+            ev.preventDefault();
+            triggerFishingAction();
+          }
+        } else if (ev.code === 'Escape' && f.active) {
+          f.active = false;
+          f.phase = 'idle';
+          updateFishingHUD();
+          showToast('EXITED FISHING');
+        }
+      } else if (state.currentView === 'neon') {
+        const pk = state.env.neon.parkour;
+        if (pk.active) {
+          if (ev.code === 'Space' || ev.code === 'KeyW' || ev.code === 'ArrowUp') {
+            ev.preventDefault();
+            if (!ev.repeat) pk.player.jumpBuffer = 0.14;
+          } else if (ev.code === 'KeyR') {
+            buildNeonParkourLevel();
+            document.getElementById('minigameResultCard').classList.add('hidden');
+            showToast('COURSE RESET');
+          } else if (ev.code === 'Escape') {
+            pk.active = false;
+            updateNeonHUD();
+            showToast('EXITED PARKOUR');
+          }
+        }
+      } else if (state.currentView === 'frost') {
+        const sb = state.env.frost.snowball;
+        if (sb.active) {
+          if (ev.code === 'Space' && !sb.roundOver) {
+            ev.preventDefault();
+            if (!ev.repeat && !sb.charging) {
+              sb.charging = true;
+              sb.power = 0.04;
+              sb.powerDir = 1;
+            }
+          } else if (ev.code === 'Escape') {
+            sb.active = false;
+            sb.charging = false;
+            canvas.style.cursor = 'pointer';
+            updateFrostHUD();
+            showToast('EXITED SNOWBALL GALLERY');
+          }
+        }
+      }
+    });
+
+    window.addEventListener('keyup', (ev) => {
+      state.keys[ev.code] = false;
+      if (state.currentView === 'frost' && ev.code === 'Space') {
+        const sb = state.env.frost.snowball;
+        if (sb.active && sb.charging) {
+          releaseSnowballThrow();
+        }
+      }
+    });
+
+    // -------------------------------------------------------------------------
+    // 7. MAIN 60FPS ANIMATION LOOP
+    // -------------------------------------------------------------------------
+    let lastTime = 0;
+
+    function mainLoop(timestamp) {
+      const dt = Math.min(0.05, (timestamp - lastTime) / 1000 || 0.016);
+      lastTime = timestamp;
+      state.time += dt;
+
+      // Smooth parallax interpolation
+      state.mouse.smoothX += (state.mouse.normX - state.mouse.smoothX) * 0.08;
+      state.mouse.smoothY += (state.mouse.normY - state.mouse.smoothY) * 0.08;
+
+      // Handle 2D camera zoom & fade transition
+      let zoomScale = 1;
+      let fadeAlpha = 0;
+      if (state.transition.active) {
+        state.transition.progress += dt * 2.1;
+        const p = state.transition.progress;
+
+        if (p < 0.5) {
+          const t = p / 0.5;
+          zoomScale = 1 + t * t * 0.65;
+          fadeAlpha = t;
+        } else {
+          if (!state.transition.switched) {
+            state.currentView = state.transition.targetView;
+            state.transition.switched = true;
+            applyViewUI(state.currentView);
+          }
+          const t = (p - 0.5) / 0.5;
+          zoomScale = 1.25 - t * 0.25;
+          fadeAlpha = Math.max(0, 1 - t);
+        }
+
+        if (p >= 1) {
+          state.transition.active = false;
+          zoomScale = 1;
+          fadeAlpha = 0;
+        }
+      }
+      // Render active 16-bit 2D pixel scene (320x180 internal pixel framebuffer)
+      ctx.save();
+      ctx.scale(0.5, 0.5);
+      if (zoomScale !== 1) {
+        const zx = state.transition.zoomX;
+        const zy = state.transition.zoomY;
+        ctx.translate(zx, zy);
+        ctx.scale(zoomScale, zoomScale);
+        ctx.translate(-zx, -zy);
+      }
+
+      if (state.currentView === 'world') renderWorldMap(ctx);
+      else if (state.currentView === 'emerald') renderEmeraldScene(ctx, dt);
+      else if (state.currentView === 'neon') renderNeonScene(ctx, dt);
+      else if (state.currentView === 'frost') renderFrostScene(ctx, dt);
+      ctx.restore();
+
+      // Transition fade overlay
+      if (fadeAlpha > 0.01) {
+        ctx.save();
+        ctx.fillStyle = '#070c18';
+        ctx.globalAlpha = fadeAlpha;
+        ctx.fillRect(0, 0, PIXEL_W, PIXEL_H);
+        ctx.restore();
+      }
+
+      // Render Real-Time 16-Bit Pixel Analog Clock
+      renderPixelClock();
+
+      requestAnimationFrame(mainLoop);
+    }
+
+    window.addEventListener('resize', updateViewportMetrics);
+    window.onload = function () {
+      updateViewportMetrics();
+      applyViewUI('world');
+      requestAnimationFrame(mainLoop);
+    };
+  </script>
+</body>
+</html>
